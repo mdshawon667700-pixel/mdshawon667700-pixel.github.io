@@ -94,8 +94,8 @@ tr:last-child td{border-bottom:0}
   .tiles{grid-template-columns:repeat(2,1fr)}
   .grid.c2,.grid.c3,.grid.c4{grid-template-columns:repeat(2,1fr)}
   .topbar h1{font-size:20px}
-  .bottomnav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);z-index:50;padding-bottom:env(safe-area-inset-bottom)}
-  .bottomnav button{border:0;background:none;padding:9px 2px 8px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer}
+  .bottomnav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);z-index:50;padding-bottom:env(safe-area-inset-bottom)}
+  .bottomnav button{border:0;background:none;padding:9px 1px 8px;font-size:12px;min-width:0;font-weight:700;color:var(--muted);cursor:pointer}
   .bottomnav button .ic{display:block;font-size:19px;line-height:1.15}
   .bottomnav button.active{color:var(--green)}
   th,td{padding:7px 5px;font-size:14px}
@@ -130,7 +130,8 @@ tr:last-child td{border-bottom:0}
     <button class="navbtn" data-part="company">🏢 ২ · কোম্পানি ক্রেডিট</button>
     <button class="navbtn" data-part="baki">📒 ৩ · কাস্টমার বাকি</button>
     <button class="navbtn" data-part="report">📊 ৪ · দিন / মাসের রিপোর্ট</button>
-    <div class="sidefoot">ডেটা এই PC-র ব্রাউজারেই থাকে, কোথাও পাঠানো হয় না। মাঝে মাঝে Backup ডাউনলোড করে রাখুন।</div>
+    <button class="navbtn" data-part="settings">⚙️ ৫ · Settings</button>
+    <div class="sidefoot">Settings থেকে দোকানের mail দিয়ে Google login করলে হিসাব ওই mail-এর Drive-এ sync হবে। Login না থাকলে ডেটা এই PC-র ব্রাউজারেই থাকে।</div>
   </aside>
 
   <main class="main">
@@ -215,19 +216,44 @@ tr:last-child td{border-bottom:0}
       <div id="reportBody"></div>
     </section>
 
-    <!-- tools -->
-    <div class="card no-print" style="margin-top:18px">
-      <h2>🛠️ Backup ও PIN</h2>
-      <div class="toolbar">
-        <button class="btn" id="exportBtn">⬇️ Backup ডাউনলোড (JSON)</button>
-        <label class="btn" for="importFile" style="margin:0">⬆️ Backup ফেরত আনা</label>
-        <input type="file" id="importFile" accept=".json,application/json" class="hidden">
-        <span class="spacer"></span>
-        <button class="btn" id="pinSetBtn">🔐 PIN সেট / বদল</button>
-        <button class="btn hidden" id="lockNowBtn">🔒 এখন লক করুন</button>
+    <!-- 5 SETTINGS -->
+    <section class="part hidden" id="part-settings">
+      <div class="card">
+        <h2>☁️ Google Sync (দোকানের mail)</h2>
+        <p class="muted small" style="margin-bottom:10px">দোকানের official mail দিয়ে login করুন। হিসাব ওই mail-এর Google Drive-এ আলাদা IBA5 file-এ sync হবে, তাই browser clear হলেও আবার login করলে হিসাব ফেরত আসবে। Password এখানে দিতে হয় না, Google-এর নিজের login page খুলবে।</p>
+        <p id="syncStatus" style="font-weight:700;margin-bottom:10px">Login করা নেই — হিসাব শুধু এই PC-তে আছে।</p>
+        <div class="toolbar">
+          <button class="btn primary" id="googleLoginBtn">🔐 Google দিয়ে login</button>
+          <button class="btn hidden" id="googleLogoutBtn">Logout</button>
+          <button class="btn hidden" id="syncNowBtn">☁️ এখন sync করুন</button>
+        </div>
+        <p class="muted small" style="margin-top:10px">Login ছাড়া entry দিলে সেটা এই PC-তেই থাকবে। অন্য account দিয়ে login করলে আগের account-এর হিসাব নতুন account-এ মিশবে না — cloud-এর হিসাবই main হবে, PC-র আলাদা হিসাব stash-এ রেখে দেওয়া হবে।</p>
       </div>
-      <p class="muted small" style="margin-top:10px">সব হিসাব এই ব্রাউজারেই (localStorage) থাকে। PC বদলালে বা ব্রাউজার পরিষ্কার হলে হিসাব হারাতে পারে, তাই মাঝে মাঝে Backup ডাউনলোড করে নিজের কাছে রাখুন। PIN দিলে অ্যাপ খুলতে PIN লাগবে (শেয়ার করা PC-র জন্য ভালো)।</p>
-    </div>
+      <div class="card">
+        <h2>🛠️ Backup ও PIN</h2>
+        <div class="toolbar">
+          <button class="btn" id="exportBtn">⬇️ Backup ডাউনলোড (JSON)</button>
+          <label class="btn" for="importFile" style="margin:0">⬆️ Backup ফেরত আনা</label>
+          <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+          <span class="spacer"></span>
+          <button class="btn" id="pinSetBtn">🔐 PIN সেট / বদল</button>
+          <button class="btn hidden" id="lockNowBtn">🔒 এখন লক করুন</button>
+        </div>
+        <p class="muted small" style="margin-top:10px">PIN দিলে অ্যাপ খুলতে PIN লাগবে (শেয়ার করা PC-র জন্য ভালো)। Backup file নিজের কাছে রাখলে যেকোনো সময় হিসাব ফেরত আনা যাবে।</p>
+      </div>
+      <div class="card" style="border-color:#f3c2bd">
+        <h2 style="color:var(--red)">⚠️ Reset — সব হিসাব মুছে ফেলা</h2>
+        <p class="muted small" style="margin-bottom:10px">Dummy test শেষে আসল হিসাব শুরুর আগে ব্যবহার করুন। Reset করলে এই PC-র সব IBA5 হিসাব মুছে যাবে, login থাকলে Google Drive-এর sync file-ও মুছে যাবে। এটা ফেরত আনা যাবে না, তাই আগে Backup ডাউনলোড করে নিন।</p>
+        <div class="grid c2">
+          <div><label>নিশ্চিত করতে RESET লিখুন</label><input type="text" id="resetConfirmInput" placeholder="RESET" autocomplete="off"></div>
+          <div id="resetPinWrap" class="hidden"><label>PIN লিখুন</label><input type="password" id="resetPinInput" inputmode="numeric" autocomplete="off" placeholder="••••"></div>
+        </div>
+        <div class="toolbar" style="margin-top:12px">
+          <button class="btn" id="resetBackupBtn">⬇️ আগে Backup ডাউনলোড</button>
+          <button class="btn danger" id="resetBtn" disabled>🗑️ সব হিসাব Reset করুন</button>
+        </div>
+      </div>
+    </section>
   </main>
 </div>
 
@@ -236,6 +262,7 @@ tr:last-child td{border-bottom:0}
   <button data-part="company"><span class="ic">🏢</span>কোম্পানি</button>
   <button data-part="baki"><span class="ic">📒</span>বাকি</button>
   <button data-part="report"><span class="ic">📊</span>রিপোর্ট</button>
+  <button data-part="settings"><span class="ic">⚙️</span>Settings</button>
 </nav>
 <div class="toast" id="toast"></div>
 
@@ -244,7 +271,7 @@ tr:last-child td{border-bottom:0}
 /* Shop Daily Hisab — data stays in this browser (localStorage). No server, no tracking. */
 var LS_KEY = "shopDailyHisab.v1";
 var DEFAULT_COMPANIES = ["Western Union","Ria","MoneyGram","National Exchange","iTransfer","Monty","Mondial Money","Money Pagamenti"];
-var PART_TITLES = {cash:"১ · ক্যাশ হিসাব", company:"২ · কোম্পানি ক্রেডিট", baki:"৩ · কাস্টমার বাকি", report:"৪ · দিন / মাসের রিপোর্ট"};
+var PART_TITLES = {cash:"১ · ক্যাশ হিসাব", company:"২ · কোম্পানি ক্রেডিট", baki:"৩ · কাস্টমার বাকি", report:"৪ · দিন / মাসের রিপোর্ট", settings:"৫ · Settings"};
 
 function uid(){ return "id" + Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
 function todayStr(){ var d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
@@ -271,7 +298,8 @@ function loadState(){
 var state = loadState();
 var currentDate = todayStr();
 var currentPart = "cash";
-function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){ toast("সেভ হয়নি! Backup ডাউনলোড করে রাখুন"); } }
+function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){ toast("সেভ হয়নি! Backup ডাউনলোড করে রাখুন"); }
+  if(window.IBA5Sync) window.IBA5Sync.onLocalSave(); }
 
 function emptyEntry(){ return {cashSend:0,cardSend:0,payout:0,handed:0,confirmed:0,commission:0}; }
 function day(date, create){
@@ -499,7 +527,7 @@ function renderReport(){
 }
 function renderAll(){
   document.getElementById("partTitle").textContent=PART_TITLES[currentPart];
-  ["cash","company","baki","report"].forEach(function(p){
+  ["cash","company","baki","report","settings"].forEach(function(p){
     document.getElementById("part-"+p).classList.toggle("hidden",p!==currentPart);
   });
   document.querySelectorAll("[data-part]").forEach(function(b){
@@ -507,6 +535,8 @@ function renderAll(){
   var di=document.getElementById("dateInput"); if(di.value!==currentDate) di.value=currentDate;
   renderTiles(); renderCash(); renderCompanies(); renderBaki(); renderReport();
   document.getElementById("lockNowBtn").classList.toggle("hidden",!state.pinHash);
+  var rpw=document.getElementById("resetPinWrap"); if(rpw) rpw.classList.toggle("hidden",!state.pinHash);
+  if(window.IBA5Sync) window.IBA5Sync.renderStatus();
 }
 /* keep focus while typing: re-render numbers but not the field being edited */
 function softRender(){ var a=document.activeElement;
@@ -593,13 +623,15 @@ document.getElementById("bakiToday").addEventListener("click",function(e){
   state.baki=state.baki.filter(function(b){return b.id!==id;}); save(); renderAll();
 });
 /* backup */
-document.getElementById("exportBtn").addEventListener("click",function(){
+function downloadBackup(){
   var blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
   var a=document.createElement("a"); a.href=URL.createObjectURL(blob);
   a.download="iba5-shop-daily-hisab-backup-"+todayStr()+".json"; document.body.appendChild(a); a.click();
   setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },400);
   toast("Backup ডাউনলোড হলো");
-});
+}
+document.getElementById("exportBtn").addEventListener("click",downloadBackup);
+document.getElementById("resetBackupBtn").addEventListener("click",downloadBackup);
 document.getElementById("importFile").addEventListener("change",function(e){
   var f=e.target.files[0]; if(!f) return;
   var reader=new FileReader();
@@ -655,9 +687,199 @@ document.getElementById("monthInput").value=monthOf(currentDate);
 renderAll();
 if(state.pinHash && sessionStorage.getItem("sdhUnlocked")!=="1") lockNow();
 /* exposed for verification tests */
-window.SDH={getState:function(){return state;},companyPos:companyPos,companyDayNetCash:companyDayNetCash,
+window.SDH={getState:function(){return state;},
+  setState:function(s){state=s; try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){} renderAll();},
+  freshState:freshState, hashPin:hashPin, downloadBackup:downloadBackup,
+  companyPos:companyPos,companyDayNetCash:companyDayNetCash,
   cashExpected:cashExpected,bakiBalances:bakiBalances,
-  setDate:function(d){currentDate=d;renderAll();},renderAll:renderAll};
+  setDate:function(d){currentDate=d;renderAll();},renderAll:renderAll,
+  setPart:function(p){currentPart=p;renderAll();}};
+</script>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+/* IBA5 sync: Firebase Auth only for Google login identity.
+   Data lives in a dedicated file in the signed-in (shop) account's own
+   Google Drive (drive.file scope: app sees only files it created).
+   PocketFlow's Firestore doc is never read or written here. */
+const cfg={apiKey:"AIzaSyDgb89JaTANJpmwNUtNsPKIwA6k89zx6YE",authDomain:"pocketflow-shawon.firebaseapp.com",projectId:"pocketflow-shawon",storageBucket:"pocketflow-shawon.firebasestorage.app",messagingSenderId:"585916503109",appId:"1:585916503109:web:72e33840bb41f01ab93f2c"};
+const app=initializeApp(cfg), auth=getAuth(app);
+const FILE_NAME="iba5-shop-daily-hisab-sync.json";
+const META_KEY="shopDailyHisab.syncMeta.v1";
+let user=null, driveToken=null, driveTokenExp=0, syncing=false, pushTimer=null, statusText="Login করা নেই — হিসাব শুধু এই PC-তে আছে।";
+function meta(){ try{return JSON.parse(localStorage.getItem(META_KEY))||{};}catch(e){return {};} }
+function setMeta(m){ try{localStorage.setItem(META_KEY,JSON.stringify(m));}catch(e){} }
+function hashStr(s){ let h1=0x811c9dc5,h2=5381; for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1^=c;h1=Math.imul(h1,0x01000193);h2=((h2<<5)+h2+c)|0;} return (h1>>>0).toString(16)+"-"+(h2>>>0).toString(16)+"-"+s.length; }
+function localHash(){ return hashStr(JSON.stringify(window.SDH.getState())); }
+function isEmptyState(st){ return !st || (Object.keys(st.days||{}).length===0 && (st.baki||[]).length===0 && (st.companies||[]).every(c=>!c.limit)); }
+function setStatus(t){ statusText=t; renderStatus(); }
+function renderStatus(){
+  const el=document.getElementById("syncStatus"); if(el) el.textContent=statusText;
+  const li=document.getElementById("googleLoginBtn"), lo=document.getElementById("googleLogoutBtn"), sn=document.getElementById("syncNowBtn");
+  if(li) li.classList.toggle("hidden",!!user);
+  if(lo) lo.classList.toggle("hidden",!user);
+  if(sn) sn.classList.toggle("hidden",!user);
+}
+async function driveFetch(path,opts){
+  opts=opts||{}; opts.headers=Object.assign({},opts.headers||{},{Authorization:"Bearer "+driveToken});
+  const r=await fetch("https://www.googleapis.com"+path,opts);
+  if(!r.ok) throw new Error("Drive "+r.status);
+  return r;
+}
+async function findFile(){
+  const q=encodeURIComponent("name='"+FILE_NAME+"' and trashed=false");
+  const r=await driveFetch("/drive/v3/files?q="+q+"&fields=files(id,name,modifiedTime)&pageSize=5");
+  const j=await r.json(); return (j.files&&j.files[0])||null;
+}
+async function readCloud(){
+  const f=await findFile(); if(!f) return null;
+  const r=await driveFetch("/drive/v3/files/"+f.id+"?alt=media");
+  const j=await r.json(); return {fileId:f.id, payload:j};
+}
+async function writeCloud(payload){
+  const body=JSON.stringify(payload);
+  const existing=await findFile();
+  if(existing){
+    await driveFetch("/upload/drive/v3/files/"+existing.id+"?uploadType=media",{method:"PATCH",headers:{"Content-Type":"application/json"},body});
+    return existing.id;
+  }
+  const boundary="iba5"+Date.now();
+  const multipart="--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+
+    JSON.stringify({name:FILE_NAME,mimeType:"application/json"})+
+    "\r\n--"+boundary+"\r\nContent-Type: application/json\r\n\r\n"+body+"\r\n--"+boundary+"--";
+  const r=await driveFetch("/upload/drive/v3/files?uploadType=multipart&fields=id",{method:"POST",
+    headers:{"Content-Type":"multipart/related; boundary="+boundary},body:multipart});
+  const j=await r.json(); return j.id;
+}
+async function deleteCloud(){
+  const f=await findFile(); if(f) await driveFetch("/drive/v3/files/"+f.id,{method:"DELETE"});
+}
+function stashLocal(key){
+  try{ localStorage.setItem("shopDailyHisab.stash."+key, JSON.stringify({at:Date.now(),state:window.SDH.getState()})); }catch(e){}
+}
+async function ensureToken(interactive){
+  if(driveToken && Date.now()<driveTokenExp-60000) return true;
+  if(!interactive){ setStatus("Login আছে ("+(user?user.email:"")+"), কিন্তু sync-এর অনুমতি শেষ — Settings থেকে আবার login/sync করুন। হিসাব PC-তে সেভ আছে।"); return false; }
+  return login(true);
+}
+async function pushNow(){
+  if(!user||syncing) return;
+  if(!(await ensureToken(false))) return;
+  syncing=true;
+  try{
+    const st=window.SDH.getState(), h=localHash();
+    await writeCloud({app:"IBA5",v:1,updatedAt:Date.now(),hash:h,state:st});
+    setMeta({uid:user.uid,email:user.email,baseHash:h,lastSyncAt:Date.now(),dirtySignedOut:false});
+    setStatus("☁️ Synced ✓ "+user.email+" · "+new Date().toLocaleTimeString());
+  }catch(e){ setStatus("Sync হয়নি ("+e.message+") — হিসাব PC-তে সেভ আছে, পরে আবার sync করুন।"); }
+  finally{ syncing=false; }
+}
+async function reconcile(){
+  if(!user) return;
+  if(!(await ensureToken(false))) return;
+  syncing=true;
+  try{
+    setStatus("Login: "+user.email+" — sync check হচ্ছে…");
+    const cloud=await readCloud();
+    const m=meta(), lh=localHash(), local=window.SDH.getState();
+    if(!cloud || !cloud.payload || !cloud.payload.state){
+      if(!isEmptyState(local) && m.uid && m.uid!==user.uid){
+        if(!confirm("এই PC-র হিসাব অন্য account-এর ছিল। এই account ("+user.email+")-এর Drive-এ কোনো IBA5 হিসাব নেই।\n\nOK = এই PC-র হিসাব এই account-এ upload করুন।\nCancel = upload করবেন না, হিসাব শুধু PC-তে থাকবে।")){
+          stashLocal(m.uid); setStatus("Login: "+user.email+" — PC-র হিসাব upload করা হয়নি, আলাদা রাখা আছে।"); return;
+        }
+      }
+      syncing=false; await pushNow(); return;
+    }
+    const cs=cloud.payload.state, ch=cloud.payload.hash||hashStr(JSON.stringify(cs));
+    if(ch===lh){ setMeta({uid:user.uid,email:user.email,baseHash:ch,lastSyncAt:Date.now(),dirtySignedOut:false});
+      setStatus("☁️ Synced ✓ "+user.email); return; }
+    const ownerMismatch = m.uid && m.uid!==user.uid;
+    const signedOutDirty = !!m.dirtySignedOut;
+    if(ownerMismatch || signedOutDirty || !m.baseHash || lh===m.baseHash){
+      /* cloud is main; never silently merge local/other-account data in */
+      if(!isEmptyState(local)) stashLocal(ownerMismatch?m.uid:"signedout");
+      window.SDH.setState(cs);
+      setMeta({uid:user.uid,email:user.email,baseHash:ch,lastSyncAt:Date.now(),dirtySignedOut:false});
+      setStatus("☁️ Google থেকে হিসাব ফেরত আনা হলো ✓ "+user.email+(isEmptyState(local)?"":" (PC-র আলাদা হিসাব stash-এ রাখা আছে)"));
+      return;
+    }
+    /* same account, local changed since base: push local up */
+    syncing=false; await pushNow();
+  }catch(e){ setStatus("Sync check হয়নি ("+e.message+") — হিসাব PC-তে সেভ আছে।"); }
+  finally{ syncing=false; }
+}
+async function login(silentReauth){
+  const provider=new GoogleAuthProvider();
+  provider.addScope("https://www.googleapis.com/auth/drive.file");
+  provider.setCustomParameters({prompt:"select_account"});
+  try{
+    const cred=await signInWithPopup(auth,provider);
+    const oc=GoogleAuthProvider.credentialFromResult(cred);
+    if(oc&&oc.accessToken){ driveToken=oc.accessToken; driveTokenExp=Date.now()+3600*1000; }
+    user=cred.user; renderStatus();
+    await reconcile();
+    return true;
+  }catch(e){
+    setStatus("Login হয়নি ("+(e.code||e.message)+") — হিসাব PC-তেই আছে, আবার চেষ্টা করুন।");
+    return false;
+  }
+}
+document.getElementById("googleLoginBtn").addEventListener("click",()=>login(false));
+document.getElementById("syncNowBtn").addEventListener("click",async()=>{
+  if(await ensureToken(true)) await reconcile();
+});
+document.getElementById("googleLogoutBtn").addEventListener("click",async()=>{
+  try{ await signOut(auth); }catch(e){}
+  user=null; driveToken=null; driveTokenExp=0;
+  setStatus("Logout হয়েছে — হিসাব এই PC-তে আছে, Google-এ sync হবে না login না করা পর্যন্ত।");
+});
+/* reset */
+const resetInput=document.getElementById("resetConfirmInput"), resetBtn=document.getElementById("resetBtn");
+resetInput.addEventListener("input",()=>{ resetBtn.disabled = resetInput.value.trim()!=="RESET"; });
+resetBtn.addEventListener("click",async()=>{
+  if(resetInput.value.trim()!=="RESET") return;
+  const st=window.SDH.getState();
+  if(st.pinHash){
+    const pin=document.getElementById("resetPinInput").value;
+    const h=await window.SDH.hashPin(pin);
+    if(h!==st.pinHash){ alert("PIN ভুল হয়েছে, Reset হয়নি।"); return; }
+  }
+  if(!confirm("সত্যিই সব IBA5 হিসাব মুছে ফেলবেন?"+(user?" Google Drive-এর sync file-ও মুছে যাবে।":" Login নেই, তাই শুধু এই PC-র হিসাব মুছবে, Google-এ কিছু থাকলে সেটা থাকবে।")+"\n\nBackup না নিলে ফেরত আনা যাবে না।")) return;
+  resetBtn.disabled=true;
+  try{
+    if(user){
+      if(!(await ensureToken(true))){ alert("Google অনুমতি পাওয়া যায়নি, Reset হয়নি।"); resetBtn.disabled=false; return; }
+      await deleteCloud();
+    }
+    const fresh=window.SDH.freshState();
+    window.SDH.setState(fresh);
+    setMeta(user?{uid:user.uid,email:user.email,baseHash:localHash(),lastSyncAt:Date.now(),dirtySignedOut:false}:{});
+    resetInput.value=""; const rp=document.getElementById("resetPinInput"); if(rp) rp.value="";
+    sessionStorage.removeItem("sdhUnlocked");
+    setStatus(user?("Reset হয়েছে ✓ "+user.email+" — নতুন হিসাব শুরু করুন।"):"Reset হয়েছে — নতুন হিসাব শুরু করুন।");
+    alert("Reset হয়ে গেছে। এখন নতুন হিসাব শুরু করা যাবে।");
+  }catch(e){ alert("Reset হয়নি ("+e.message+") — হিসাব আগের মতোই আছে।"); resetBtn.disabled=false; }
+});
+onAuthStateChanged(auth,(u)=>{
+  if(u && !user){ user=u;
+    if(!driveToken) setStatus("Login আছে: "+u.email+" — sync করতে Settings থেকে \"এখন sync করুন\" চাপুন (Google অনুমতি লাগবে)।");
+    renderStatus();
+  }
+  if(!u && user){ user=null; renderStatus(); }
+});
+window.IBA5Sync={
+  renderStatus,
+  onLocalSave(){
+    if(user && driveToken && Date.now()<driveTokenExp-60000){
+      clearTimeout(pushTimer); pushTimer=setTimeout(pushNow,1200);
+    } else if(!user){
+      const m=meta(); if(!m.dirtySignedOut){ m.dirtySignedOut=true; setMeta(m); }
+    }
+  },
+  _test:{hashStr,isEmptyState}
+};
+renderStatus();
 </script>
 </body>
 </html>
