@@ -117,10 +117,14 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
 .khata-toolbar .search{min-width:0}
 .khata-toolbar .search input{font-size:19px;padding:13px 16px;min-height:52px;border-radius:14px;min-width:0}
 .khata-toolbar .btn{white-space:nowrap;min-height:52px}
-.person{border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:12px;background:#fff}
-.person .phead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
-.person .pname{font-size:18px;font-weight:800}
-.person .ptotal{font-size:22px;font-weight:800}
+.person{border:1px solid var(--line);border-radius:var(--radius);margin-bottom:10px;background:#fff;overflow:hidden}
+.person .pheadbtn{display:flex;gap:10px;align-items:center;justify-content:space-between;width:100%;text-align:left;
+  padding:14px;border:0;background:#fff;cursor:pointer;color:var(--ink)}
+.person .pheadbtn:hover{background:var(--soft)}
+.person .pname{font-size:18px;font-weight:800;min-width:0;overflow-wrap:anywhere}
+.person .ptotal{font-size:22px;font-weight:800;white-space:nowrap}
+.person .chev{color:var(--muted);font-weight:800;flex:0 0 auto}
+.person .pbody{padding:0 14px 14px;border-top:1px dashed var(--line)}
 .khata-filter{display:grid;grid-template-columns:180px 180px auto minmax(0,1fr);gap:10px;align-items:end;margin-top:4px}
 .khata-filter>div{min-width:0}
 .khata-filter label{font-size:15px;color:var(--ink);font-weight:800;margin-bottom:6px}
@@ -712,7 +716,7 @@ function renderCompanies(){
   }).join("");
 }
 
-var khataKind="joma", khataQuery="", khataShowArchive=false, khataForm=null; /* {mode:'new'|'txn'|'txnedit'|'personedit',...} */
+var khataKind="joma", khataQuery="", khataShowArchive=false, khataForm=null, khataExpanded={}; /* {mode:'new'|'txn'|'txnedit'|'personedit',...} */
 var khataFrom="", khataTo="";
 function khataFilterRange(){
   if(!khataFrom && !khataTo) return null;
@@ -919,16 +923,20 @@ function personCard(k,serial){
         '<button class="btn small" data-khact="'+k.id+'|repaid" '+(locked?"disabled":"")+'>✓ ফেরত পেলাম</button>';
     }
   }
-  return '<div class="person"><div class="phead"><span class="pname">'+serial+'. '+esc(k.name)+
-    (k.kind==="baki"&&k.category?' <span class="chip blue">'+esc(k.category)+'</span>':"")+
-    (k.archived?' <span class="chip">🗄️ Archive · শেষ '+esc(k.archivedDate||"")+'</span>':"")+
-    '</span><span class="ptotal num '+(bal<0?"neg":"")+'">'+fmt(bal)+'</span></div>'+
-    '<p class="muted small">'+(k.kind==="joma"?"এখন জমা আছে":"এখনো বাকি আছে")+
+  var expanded = khataExpanded[k.id]===true || ((khataQuery||khataFilterRange()) && khataExpanded[k.id]!==false);
+  var head='<button type="button" class="pheadbtn" data-khtoggle="'+k.id+'" aria-expanded="'+expanded+'" title="Click করলে history খুলবে/বন্ধ হবে">'+
+    '<span class="pname">'+serial+'. '+esc(k.name)+'</span>'+
+    '<span class="ptotal num '+(bal<0?"neg":"")+'">'+fmt(bal)+' <span class="chev">'+(expanded?"▾":"▸")+'</span></span></button>';
+  if(!expanded) return '<div class="person">'+head+'</div>';
+  return '<div class="person">'+head+'<div class="pbody">'+
+    '<p class="muted small" style="margin-top:10px">'+(k.kind==="joma"?"এখন জমা আছে":"এখনো বাকি আছে")+
+    (k.kind==="baki"&&k.category?' · <span class="chip blue">'+esc(k.category)+'</span>':"")+
+    (k.archived?' · <span class="chip">🗄️ Archive · শেষ '+esc(k.archivedDate||"")+'</span>':"")+
     ' · প্রথম entry '+esc((k.txns[0]&&k.txns[0].date)||k.createdDate||"")+
     ' · মোট '+k.txns.length+' entry'+(khataFilterRange()?' · filter-এ '+shownTxns.length+' entry':'')+'</p>'+
     '<div style="margin-top:8px">'+hist+'</div>'+
     '<div class="toolbar no-print" style="margin-top:10px">'+actions+
-    '<button class="btn small" data-khpersonedit="'+k.id+'">✏️ নাম'+(k.kind==="baki"?"/category":"")+' edit</button></div></div>';
+    '<button class="btn small" data-khpersonedit="'+k.id+'">✏️ নাম'+(k.kind==="baki"?"/category":"")+' edit</button></div></div></div>';
 }
 function renderBaki(){
   document.getElementById("khataTabJoma").classList.toggle("active",khataKind==="joma");
@@ -1191,6 +1199,12 @@ document.getElementById("khataPdfBtn").addEventListener("click",function(){
   setTimeout(function(){ document.body.classList.remove("printing-khata"); },300);
 });
 document.getElementById("khataList").addEventListener("click",function(e){
+  var tog=e.target.closest("[data-khtoggle]");
+  if(tog){
+    var tid=tog.getAttribute("data-khtoggle");
+    var nowOpen = khataExpanded[tid]===true || ((khataQuery||khataFilterRange()) && khataExpanded[tid]!==false);
+    khataExpanded[tid]=!nowOpen; renderBaki(); return;
+  }
   var act=e.target.closest("[data-khact]"), del=e.target.closest("[data-khdel]"),
       ed=e.target.closest("[data-khedit]"), ped=e.target.closest("[data-khpersonedit]");
   function find(id){ return (state.khata||[]).filter(function(x){return x.id===id;})[0]; }
