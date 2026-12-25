@@ -102,8 +102,8 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
   .tiles{grid-template-columns:repeat(2,1fr)}
   .grid.c2,.grid.c3,.grid.c4{grid-template-columns:repeat(2,1fr)}
   .topbar h1{font-size:20px}
-  .bottomnav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);z-index:50;padding-bottom:env(safe-area-inset-bottom)}
-  .bottomnav button{border:0;background:none;padding:9px 1px 8px;font-size:12px;min-width:0;font-weight:700;color:var(--muted);cursor:pointer}
+  .bottomnav{display:grid;grid-template-columns:repeat(6,1fr);position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);z-index:50;padding-bottom:env(safe-area-inset-bottom)}
+  .bottomnav button{border:0;background:none;padding:9px 1px 8px;font-size:11px;min-width:0;font-weight:700;color:var(--muted);cursor:pointer;white-space:nowrap;overflow:hidden}
   .bottomnav button .ic{display:block;font-size:19px;line-height:1.15}
   .bottomnav button.active{color:var(--green)}
   th,td{padding:7px 5px;font-size:14px}
@@ -178,8 +178,9 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
     <button class="navbtn" data-part="cash">💶 ১ · ক্যাশ হিসাব</button>
     <button class="navbtn" data-part="company">🏢 ২ · কোম্পানি ক্রেডিট</button>
     <button class="navbtn" data-part="baki">📒 ৩ · বাকি / জমা</button>
-    <button class="navbtn" data-part="report">📊 ৪ · দিন / মাসের রিপোর্ট</button>
-    <button class="navbtn" data-part="settings">⚙️ ৫ · Settings</button>
+    <button class="navbtn" data-part="mobile">📱 ৪ · মোবাইল / অ্যাক্সেসরিজ</button>
+    <button class="navbtn" data-part="report">📊 ৫ · দিন / মাসের রিপোর্ট</button>
+    <button class="navbtn" data-part="settings">⚙️ ৬ · Settings</button>
     <div class="sidefoot">Settings থেকে দোকানের mail দিয়ে Google login করলে হিসাব ওই mail-এর Drive-এ sync হবে। Login না থাকলে ডেটা এই PC-র ব্রাউজারেই থাকে।</div>
   </aside>
 
@@ -254,7 +255,15 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
       <div id="khataPrint"></div>
     </section>
 
-    <!-- 4 REPORT -->
+    <!-- 4 MOBILE / ACCESSORIES (placeholder) -->
+    <section class="part hidden" id="part-mobile">
+      <div class="card">
+        <h2>📱 মোবাইল / অ্যাক্সেসরিজ</h2>
+        <p class="muted" style="margin-top:8px">পরে এখানে phone sale / accessories হিসাব হবে।</p>
+      </div>
+    </section>
+
+    <!-- 5 REPORT -->
     <section class="part hidden" id="part-report">
       <div class="card no-print">
         <div class="toolbar">
@@ -266,7 +275,7 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
       <div id="reportBody"></div>
     </section>
 
-    <!-- 5 SETTINGS -->
+    <!-- 6 SETTINGS -->
     <section class="part hidden" id="part-settings">
       <div class="card">
         <h2>☁️ Google Sync (দোকানের mail)</h2>
@@ -311,6 +320,7 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
   <button data-part="cash"><span class="ic">💶</span>ক্যাশ</button>
   <button data-part="company"><span class="ic">🏢</span>কোম্পানি</button>
   <button data-part="baki"><span class="ic">📒</span>বাকি/জমা</button>
+  <button data-part="mobile"><span class="ic">📱</span>মোবাইল</button>
   <button data-part="report"><span class="ic">📊</span>রিপোর্ট</button>
   <button data-part="settings"><span class="ic">⚙️</span>Settings</button>
 </nav>
@@ -321,7 +331,7 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
 /* Shop Daily Hisab — data stays in this browser (localStorage). No server, no tracking. */
 var LS_KEY = "shopDailyHisab.v1";
 var DEFAULT_COMPANIES = ["Western Union","Ria","MoneyGram","National Exchange","iTransfer","Monty","Mondial Money","Money Pagamenti"];
-var PART_TITLES = {cash:"১ · ক্যাশ হিসাব", company:"২ · কোম্পানি ক্রেডিট", baki:"৩ · বাকি / জমা", report:"৪ · দিন / মাসের রিপোর্ট", settings:"৫ · Settings"};
+var PART_TITLES = {cash:"১ · ক্যাশ হিসাব", company:"২ · কোম্পানি ক্রেডিট", baki:"৩ · বাকি / জমা", mobile:"৪ · মোবাইল / অ্যাক্সেসরিজ", report:"৫ · দিন / মাসের রিপোর্ট", settings:"৬ · Settings"};
 
 function uid(){ return "id" + Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
 function todayStr(){ var d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
@@ -1086,7 +1096,7 @@ function renderReport(){
 }
 function renderAll(){
   document.getElementById("partTitle").textContent=PART_TITLES[currentPart];
-  ["cash","company","baki","report","settings"].forEach(function(p){
+  ["cash","company","baki","mobile","report","settings"].forEach(function(p){
     document.getElementById("part-"+p).classList.toggle("hidden",p!==currentPart);
   });
   document.querySelectorAll("[data-part]").forEach(function(b){
