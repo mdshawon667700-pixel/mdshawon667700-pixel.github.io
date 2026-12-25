@@ -125,17 +125,19 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
 .person .ptotal{font-size:22px;font-weight:800;white-space:nowrap}
 .person .chev{color:var(--muted);font-weight:800;flex:0 0 auto}
 .person .pbody{padding:0 14px 14px;border-top:1px dashed var(--line)}
-.khata-filter{display:grid;grid-template-columns:180px 180px auto minmax(0,1fr);gap:10px;align-items:end;margin-top:4px}
-.khata-filter>div{min-width:0}
+.khata-filter{display:grid;grid-template-columns:minmax(0,180px) minmax(0,180px) auto minmax(0,1fr);gap:10px;align-items:end;margin-top:4px;width:100%}
+.khata-filter>div{min-width:0;width:100%}
 .khata-filter label{font-size:15px;color:var(--ink);font-weight:800;margin-bottom:6px}
-.khata-filter input[type=date]{min-height:48px;font-size:16px;min-width:0;background:#fbfdfb}
+.khata-filter input[type=date]{display:block;width:100%;max-width:100%;min-height:48px;font-size:16px;min-width:0;box-sizing:border-box;background:#fbfdfb}
 .khata-filter .btn{min-height:48px;white-space:nowrap}
 .khata-filter .fsummary{font-weight:700;padding-bottom:12px;min-width:0}
 @media (max-width:820px){
   .khata-toolbar{grid-template-columns:1fr 1fr 1fr}
   .khata-toolbar .search{grid-column:1/-1}
   .khata-toolbar .btn{width:100%;padding:9px 6px;font-size:15px}
-  .khata-filter{grid-template-columns:1fr 1fr}
+  .khata-filter{grid-template-columns:minmax(0,1fr)}
+  .khata-filter>div{grid-column:1/-1}
+  .khata-filter input[type=date]{width:100%;min-width:0}
   .khata-filter .btn{grid-column:1/-1;width:100%}
   .khata-filter .fsummary{grid-column:1/-1;padding-bottom:0}
 }
