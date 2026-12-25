@@ -246,6 +246,7 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
         </div>
         <div class="khata-filter">
           <button class="btn" id="khataFilterBtn">📅 Filter</button>
+          <button class="btn danger hidden" id="khataFilterCancelBtn">✕ Filter বন্ধ</button>
           <span class="fsummary" id="khataFilterSummary"></span>
         </div>
         <p class="muted small" id="khataHint" style="margin-top:8px"></p>
@@ -724,31 +725,35 @@ function renderCompanies(){
   }).join("");
 }
 
-var khataKind="joma", khataQuery="", khataShowArchive=false, khataForm=null, khataExpanded={}; /* {mode:'new'|'txn'|'txnedit'|'personedit',...} */
-var khataFrom="", khataTo="", khataCategory="";
-function khataFilterRange(){
-  if(!khataFrom && !khataTo) return null;
-  var a=khataFrom||khataTo, b=khataTo||khataFrom;
+var khataKind="joma", khataShowArchive=false, khataForm=null, khataExpanded={}; /* {mode:'new'|'txn'|'txnedit'|'personedit',...} */
+/* Joma and Baki search/filter state are completely separate */
+var khataState={joma:{query:"",from:"",to:"",category:""},baki:{query:"",from:"",to:"",category:""}};
+function khataF(kind){ return khataState[kind||khataKind]; }
+function khataFilterRange(kind){
+  var f=khataF(kind);
+  if(!f.from && !f.to) return null;
+  var a=f.from||f.to, b=f.to||f.from;
   return a<=b?{from:a,to:b}:{from:b,to:a};
 }
-function khataTxnInFilter(t){
-  var r=khataFilterRange(); if(!r) return true;
+function khataTxnInFilter(t,kind){
+  var r=khataFilterRange(kind); if(!r) return true;
   return t.date>=r.from && t.date<=r.to;
 }
-function khataFilteredTxns(k){ return (k.txns||[]).filter(khataTxnInFilter); }
-function khataCategoryOk(k){ return !(khataKind==="baki" && khataCategory) || (k.category||"")===khataCategory; }
-function khataPersonInFilter(k){ return khataCategoryOk(k) && (!khataFilterRange() || khataFilteredTxns(k).length>0); }
-function khataFilterActive(){ return !!(khataFilterRange() || (khataKind==="baki" && khataCategory)); }
+function khataFilteredTxns(k){ return (k.txns||[]).filter(function(t){return khataTxnInFilter(t,k.kind);}); }
+function khataCategoryOk(k){ var f=khataF(k.kind); return !(k.kind==="baki" && f.category) || (k.category||"")===f.category; }
+function khataPersonInFilter(k){ return khataCategoryOk(k) && (!khataFilterRange(k.kind) || khataFilteredTxns(k).length>0); }
+function khataFilterActive(kind){ kind=kind||khataKind; return !!(khataFilterRange(kind) || (kind==="baki" && khataF(kind).category)); }
+function khataClearFilter(kind){ var f=khataF(kind); f.from=""; f.to=""; f.category=""; }
 function khataAllCategories(){
   var cats=(state.bakiCategories||[]).slice();
   (state.khata||[]).forEach(function(k){ if(k.kind==="baki" && k.category && cats.indexOf(k.category)<0) cats.push(k.category); });
   return cats;
 }
 function khataFilterTotals(kind,archivedOnly){
-  var r=khataFilterRange(), count=0, inn=0, out=0, people=0, bal=0;
+  var r=khataFilterRange(kind), count=0, inn=0, out=0, people=0, bal=0;
   (state.khata||[]).forEach(function(k){
     if(k.kind!==kind) return;
-    if(kind==="baki" && khataCategory && (k.category||"")!==khataCategory) return;
+    if(kind==="baki" && khataF(kind).category && (k.category||"")!==khataF(kind).category) return;
     if(archivedOnly!==null && archivedOnly!==undefined && !!k.archived!==archivedOnly) return;
     var tx=khataFilteredTxns(k); if(tx.length){ people++; bal+=khataBalance(k); }
     tx.forEach(function(t){ count++;
@@ -808,11 +813,11 @@ function renderKhataForm(){
   } else if(khataForm.mode==="filter"){
     wrap.innerHTML=khataModalHtml("📅 Filter — "+(khataKind==="joma"?"জমা":"বাকি"),
       '<div class="grid" style="grid-template-columns:1fr">'+
-      '<div><label>তারিখ থেকে</label><input type="date" id="khFilterFrom" value="'+esc(khataFrom)+'"></div>'+
-      '<div><label>তারিখ পর্যন্ত (একদিনের জন্য খালি রাখুন বা একই তারিখ দিন)</label><input type="date" id="khFilterTo" value="'+esc(khataTo)+'"></div>'+
+      '<div><label>তারিখ থেকে</label><input type="date" id="khFilterFrom" value="'+esc(khataF().from)+'"></div>'+
+      '<div><label>তারিখ পর্যন্ত (একদিনের জন্য খালি রাখুন বা একই তারিখ দিন)</label><input type="date" id="khFilterTo" value="'+esc(khataF().to)+'"></div>'+
       (khataKind==="baki"
         ? '<div><label>Category</label><select id="khFilterCategory"><option value="">সব category</option>'+
-          khataAllCategories().map(function(c){return '<option value="'+esc(c)+'"'+(c===khataCategory?" selected":"")+'>'+esc(c)+'</option>';}).join("")+
+          khataAllCategories().map(function(c){return '<option value="'+esc(c)+'"'+(c===khataF().category?" selected":"")+'>'+esc(c)+'</option>';}).join("")+
           '</select></div>'
         : "")+
       '</div>',"filter","Filter করুন",false,
@@ -865,16 +870,16 @@ function bindKhataForm(){
   var cancel=document.getElementById("khFormCancelBtn");
   if(cancel) cancel.addEventListener("click",closeKhataModal);
   var fclear=document.getElementById("khFilterClearBtn");
-  if(fclear) fclear.addEventListener("click",function(){ khataFrom=""; khataTo=""; khataCategory=""; khataForm=null; renderBaki(); });
+  if(fclear) fclear.addEventListener("click",function(){ khataClearFilter(); khataForm=null; renderBaki(); });
   var saveBtn=document.getElementById("khataModalSaveBtn");
   if(!saveBtn) return;
   saveBtn.addEventListener("click",function(){
     var mode=saveBtn.getAttribute("data-save");
     if(mode==="filter"){
-      khataFrom=document.getElementById("khFilterFrom").value;
-      khataTo=document.getElementById("khFilterTo").value;
+      khataF().from=document.getElementById("khFilterFrom").value;
+      khataF().to=document.getElementById("khFilterTo").value;
       var fc=document.getElementById("khFilterCategory");
-      khataCategory=fc?fc.value:"";
+      khataF().category=fc?fc.value:"";
       khataForm=null; renderBaki(); return;
     }
     if(mode==="new"){
@@ -961,7 +966,7 @@ function personCard(k,serial){
         '<button class="btn small" data-khact="'+k.id+'|repaid" '+(locked?"disabled":"")+'>✓ ফেরত পেলাম</button>';
     }
   }
-  var expanded = khataExpanded[k.id]===true || ((khataQuery||khataFilterActive()) && khataExpanded[k.id]!==false);
+  var expanded = khataExpanded[k.id]===true; /* search/filter never auto-expands; click name/amount only */
   var head='<button type="button" class="pheadbtn" data-khtoggle="'+k.id+'" aria-expanded="'+expanded+'" title="Click করলে history খুলবে/বন্ধ হবে">'+
     '<span class="pname">'+serial+'. '+esc(k.name)+'</span>'+
     '<span class="ptotal num '+(bal<0?"neg":"")+'">'+fmt(bal)+' <span class="chev">'+(expanded?"▾":"▸")+'</span></span></button>';
@@ -971,7 +976,7 @@ function personCard(k,serial){
     (k.kind==="baki"&&k.category?' · <span class="chip blue">'+esc(k.category)+'</span>':"")+
     (k.archived?' · <span class="chip">🗄️ Archive · শেষ '+esc(k.archivedDate||"")+'</span>':"")+
     ' · প্রথম entry '+esc((k.txns[0]&&k.txns[0].date)||k.createdDate||"")+
-    ' · মোট '+k.txns.length+' entry'+(khataFilterRange()?' · filter-এ '+shownTxns.length+' entry':'')+'</p>'+
+    ' · মোট '+k.txns.length+' entry'+(khataFilterRange(k.kind)?' · filter-এ '+shownTxns.length+' entry':'')+'</p>'+
     '<div style="margin-top:8px">'+hist+'</div>'+
     '<div class="toolbar no-print" style="margin-top:10px">'+actions+
     '<button class="btn small" data-khpersonedit="'+k.id+'">✏️ নাম'+(k.kind==="baki"?"/category":"")+' edit</button></div></div></div>';
@@ -990,20 +995,23 @@ function renderBaki(){
     : "বাকি: আজ দিলাম "+fmt(today.bakiGiven)+" · আজ ফেরত পেলাম "+fmt(today.bakiRepaid)+"। পুরো ফেরত পেলে Archive-এ যাবে।";
   renderKhataForm();
   var fr=khataFilterRange(), ft=khataFilterTotals(khataKind,khataShowArchive);
+  var searchEl=document.getElementById("khataSearch");
+  if(searchEl.value!==khataF().query) searchEl.value=khataF().query;
+  document.getElementById("khataFilterCancelBtn").classList.toggle("hidden",!khataFilterActive());
   var fbtn=document.getElementById("khataFilterBtn");
   var flabel="📅 Filter";
   if(fr) flabel="📅 "+fr.from+(fr.to!==fr.from?" → "+fr.to:"");
-  if(khataKind==="baki" && khataCategory) flabel+=(fr?" · ":"📅 ")+khataCategory;
+  if(khataKind==="baki" && khataF().category) flabel+=(fr?" · ":"📅 ")+khataF().category;
   fbtn.textContent=flabel;
   document.getElementById("khataFilterSummary").textContent = khataFilterActive()
-    ? ft.count+" entry · "+ft.people+" জন · ঢুকেছে "+fmt(ft.inn)+" · বের/ফেরত "+fmt(ft.out)+" · নেট "+fmt(ft.net)+(khataKind==="baki"&&khataCategory?" · এই category-তে মোট বাকি "+fmt(ft.bal):"")
+    ? ft.count+" entry · "+ft.people+" জন · ঢুকেছে "+fmt(ft.inn)+" · বের/ফেরত "+fmt(ft.out)+" · নেট "+fmt(ft.net)+(khataKind==="baki"&&khataF().category?" · এই category-তে মোট বাকি "+fmt(ft.bal):"")
     : "";
   var all=khataSerialList(khataKind,khataShowArchive);
-  var list=all.filter(function(k){return khataMatches(k,khataQuery) && khataPersonInFilter(k);});
+  var list=all.filter(function(k){return khataMatches(k,khataF().query) && khataPersonInFilter(k);});
   var wrap=document.getElementById("khataList");
   if(!list.length){
     wrap.innerHTML='<div class="card"><p class="muted">'+
-      ((khataQuery||khataFilterActive())?"এই search/filter-এ কিছু মিললো না।":khataShowArchive?"Archive-এ কিছু নেই।":
+      ((khataF().query||khataFilterActive())?"এই search/filter-এ কিছু মিললো না।":khataShowArchive?"Archive-এ কিছু নেই।":
         khataKind==="joma"?"কারো জমা নেই। নতুন Entry দিয়ে শুরু করুন।":"কারো কাছে বাকি নেই। নতুন Entry দিয়ে শুরু করুন।")+
       '</p></div>';
     return;
@@ -1011,7 +1019,7 @@ function renderBaki(){
   wrap.innerHTML=list.map(function(k){ return personCard(k,all.indexOf(k)+1); }).join("");
 }
 function khataSheetHtml(kind){
-  var fr=khataFilterRange();
+  var fr=khataFilterRange(kind);
   var list=khataSerialList(kind,false).filter(function(k){return khataPersonInFilter(k);});
   if(fr){
     var arch=khataSerialList(kind,true).filter(function(k){return khataPersonInFilter(k);});
@@ -1021,7 +1029,7 @@ function khataSheetHtml(kind){
   var ft=khataFilterTotals(kind,null);
   var title=kind==="joma"?"জমার খাতা — এখন কার কত জমা আছে":"বাকির খাতা — এখন কার কাছে কত বাকি আছে";
   var head='<h2>🏪 IBA5 · '+title+'</h2><p class="muted">তারিখ: '+todayStr()+' · এখন মোট: <b>'+fmt(total)+'</b> · '+list.length+' জন</p>';
-  if(fr||(kind==="baki"&&khataCategory)) head+='<p><b>Filter:'+(fr?' '+fr.from+(fr.to!==fr.from?' → '+fr.to:''):"")+(kind==="baki"&&khataCategory?' · Category: '+esc(khataCategory):"")+'</b> · '+ft.count+' entry · '+ft.people+' জন · ঢুকেছে '+fmt(ft.inn)+' · বের/ফেরত '+fmt(ft.out)+' · নেট '+fmt(ft.net)+(kind==="baki"&&khataCategory?' · এই category-তে মোট বাকি '+fmt(ft.bal):"")+'</p>';
+  if(fr||(kind==="baki"&&khataF(kind).category)) head+='<p><b>Filter:'+(fr?' '+fr.from+(fr.to!==fr.from?' → '+fr.to:''):"")+(kind==="baki"&&khataF(kind).category?' · Category: '+esc(khataF(kind).category):"")+'</b> · '+ft.count+' entry · '+ft.people+' জন · ঢুকেছে '+fmt(ft.inn)+' · বের/ফেরত '+fmt(ft.out)+' · নেট '+fmt(ft.net)+(kind==="baki"&&khataF(kind).category?' · এই category-তে মোট বাকি '+fmt(ft.bal):"")+'</p>';
   return head+
     (list.length?'<table><tr><th>#</th><th>নাম</th>'+(kind==="baki"?'<th>Category</th>':"")+
       '<th>প্রথম entry</th><th>শেষ entry</th><th>History'+(fr?' (filter)':'')+'</th><th>এখন আছে</th></tr>'+
@@ -1214,7 +1222,7 @@ document.getElementById("addCompanyBtn").addEventListener("click",function(){
 document.getElementById("khataTabJoma").addEventListener("click",function(){ khataKind="joma"; khataForm=null; renderBaki(); });
 document.getElementById("khataTabBaki").addEventListener("click",function(){ khataKind="baki"; khataForm=null; renderBaki(); });
 document.getElementById("khataSearch").addEventListener("input",function(e){
-  khataQuery=e.target.value; renderBaki();
+  khataF().query=e.target.value; renderBaki();
   var el=document.getElementById("khataSearch");
   if(document.activeElement!==el){ el.focus(); }
 });
@@ -1227,6 +1235,9 @@ document.getElementById("khataArchiveBtn").addEventListener("click",function(){
 document.getElementById("khataFilterBtn").addEventListener("click",function(){
   khataForm={mode:"filter"}; renderBaki();
 });
+document.getElementById("khataFilterCancelBtn").addEventListener("click",function(){
+  khataClearFilter(); khataForm=null; renderBaki();
+});
 document.addEventListener("keydown",function(e){ if(e.key==="Escape" && khataForm) closeKhataModal(); });
 document.getElementById("khataPdfBtn").addEventListener("click",function(){
   document.getElementById("khataPrint").innerHTML=khataSheetHtml(khataKind);
@@ -1238,7 +1249,7 @@ document.getElementById("khataList").addEventListener("click",function(e){
   var tog=e.target.closest("[data-khtoggle]");
   if(tog){
     var tid=tog.getAttribute("data-khtoggle");
-    var nowOpen = khataExpanded[tid]===true || ((khataQuery||khataFilterActive()) && khataExpanded[tid]!==false);
+    var nowOpen = khataExpanded[tid]===true;
     khataExpanded[tid]=!nowOpen; renderBaki(); return;
   }
   var act=e.target.closest("[data-khact]"), del=e.target.closest("[data-khdel]"),
