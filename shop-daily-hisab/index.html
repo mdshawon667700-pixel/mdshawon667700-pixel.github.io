@@ -88,6 +88,14 @@ tr:last-child td{border-bottom:0}
 .lockcard input{text-align:center;font-size:20px;letter-spacing:4px;margin:14px 0}
 .lockcard .btn{width:100%}
 .hidden{display:none!important}
+.five{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px}
+.five .stat{text-align:center}.five .stat span{display:block;font-size:12px;color:var(--muted);font-weight:700}
+.five .stat b{font-size:17px}
+.warnbox{background:var(--amberbg);color:var(--amber);border-radius:10px;padding:9px 12px;font-weight:700;margin:8px 0}
+.lockbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+details{margin-top:12px}summary{cursor:pointer;font-weight:700;color:var(--green)}
+input:disabled,select:disabled,button:disabled{opacity:.55}
+@media (max-width:820px){.five{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:820px){
   .sidebar{display:none}
   .main{padding:14px 12px 96px}
@@ -145,6 +153,7 @@ tr:last-child td{border-bottom:0}
       </div>
     </div>
 
+    <div class="lockbar" id="lockBar"></div>
     <div class="tiles" id="summaryTiles"></div>
 
     <!-- 1 CASH -->
@@ -166,7 +175,7 @@ tr:last-child td{border-bottom:0}
         <div style="margin-top:12px"><label>নোট (ঐচ্ছিক)</label>
           <input type="text" id="dayNote" placeholder="আজকের কোনো নোট থাকলে লিখুন"></div>
       </div>
-      <p class="muted small">কোম্পানির cash send, payout আর ম্যানেজারকে দেওয়া টাকা “কোম্পানি ক্রেডিট” অংশ থেকে নিজে নিজে এই হিসাবে যোগ হয়। Card payment ক্যাশে ঢোকে না। ফোন/অ্যাক্সেসরিজের হিসাব দোকানের software-এই থাকে, এখানে নেই।</p>
+      <p class="muted small">কোম্পানির cash send, payout, ম্যানেজারকে দেওয়া, refund আর কাস্টমার বাকি দেওয়া/ফেরত নিজে নিজে এই হিসাবে যোগ হয়: বাকি দিলে ক্যাশ কমে, ফেরত পেলে ক্যাশ বাড়ে। Card payment ক্যাশে ঢোকে না। ফোন/অ্যাক্সেসরিজের হিসাব দোকানের software-এই থাকে, এখানে নেই।</p>
     </section>
 
     <!-- 2 COMPANY -->
@@ -283,16 +292,26 @@ function fmt(x){ var v=r2(x); var s=Math.abs(v).toLocaleString("en-IE",{minimumF
   return (v<0?"−€":"€")+s; }
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
 
+
 function freshState(){
-  return { v:1,
-    companies: DEFAULT_COMPANIES.map(function(name){ return {id:uid(), name:name, limit:0}; }),
-    days:{}, baki:[], pinHash:null };
+  return { v:2,
+    companies: DEFAULT_COMPANIES.map(function(name){ return {id:uid(), name:name, limit:0, commissionMode:"separate", cardMode:"company", limitHistory:[]}; }),
+    days:{}, baki:[], events:[], audit:[], pinHash:null };
+}
+function migrate(st){
+  if(!st.events) st.events=[]; if(!st.audit) st.audit=[];
+  (st.companies||[]).forEach(function(c){
+    c.commissionMode="separate"; /* commission always separate */
+    if(!c.cardMode) c.cardMode="company";
+    if(!Array.isArray(c.limitHistory)) c.limitHistory=[];
+  });
+  st.v=2; return st;
 }
 function loadState(){
   try{ var raw=localStorage.getItem(LS_KEY); if(!raw) return freshState();
     var s=JSON.parse(raw);
     if(!s || !Array.isArray(s.companies) || typeof s.days!=="object" || !Array.isArray(s.baki)) return freshState();
-    return s;
+    return migrate(s);
   }catch(e){ return freshState(); }
 }
 var state = loadState();
@@ -301,10 +320,12 @@ var currentPart = "cash";
 function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){ toast("সেভ হয়নি! Backup ডাউনলোড করে রাখুন"); }
   if(window.IBA5Sync) window.IBA5Sync.onLocalSave(); }
 
-function emptyEntry(){ return {cashSend:0,cardSend:0,payout:0,handed:0,confirmed:0,commission:0}; }
+function emptyEntry(){ return {cashSend:0,sendPrincipal:0,sendFee:0,sendCount:0,cardSend:0,cardPrincipal:0,cardFee:0,cardCount:0,
+  payout:0,payoutCount:0,handed:0,confirmed:0,commission:0,refund:0,reimbursement:0,reimbursementCash:0,chargeback:0,adjustment:0,adjustmentReason:"",
+  portalSend:"",portalPayout:"",portalCommission:"",portalLimit:""}; }
 function day(date, create){
   var d = state.days[date];
-  if(!d){ d = {openingCash:null,cashIn:0,cashOut:0,countedCash:null,note:"",entries:{}};
+  if(!d){ d = {openingCash:null,cashIn:0,cashOut:0,countedCash:null,note:"",entries:{},locked:false,snapshot:null};
     if(create) state.days[date]=d; }
   if(!d.entries) d.entries={};
   return d;
@@ -312,33 +333,79 @@ function day(date, create){
 function entry(date, companyId, create){
   var d=day(date,create); var e=d.entries[companyId];
   if(!e){ e=emptyEntry(); if(create) d.entries[companyId]=e; }
-  return e;
+  return Object.assign(emptyEntry(), e);
 }
-/* cumulative company figures up to and including `date` (or strictly before when before=true) */
+function storeEntry(date,companyId,e){ day(date,true).entries[companyId]=e; }
+function sendGross(e){ var g=n(e.sendPrincipal)+n(e.sendFee); return r2(g>0?g:n(e.cashSend)); }
+function cardGross(e){ var g=n(e.cardPrincipal)+n(e.cardFee); return r2(g>0?g:n(e.cardSend)); }
+function limitFor(company,date){
+  var h=(company.limitHistory||[]).filter(function(x){return x.from<=date;}).sort(function(a,b){return a.from<b.from?-1:1;});
+  if(h.length) return n(h[h.length-1].limit);
+  return n(company.limit);
+}
+var CUM_KEYS=["cashSend","cardSend","payout","handed","confirmed","commission","refund","reimbursement","reimbursementCash","chargeback","adjustment","sendCount","payoutCount","cardCount"];
 function companyCum(companyId, date, before){
-  var t={cashSend:0,cardSend:0,payout:0,handed:0,confirmed:0,commission:0};
+  var comp=state.companies.filter(function(c){return c.id===companyId;})[0]||{};
+  var t={}; CUM_KEYS.forEach(function(k){t[k]=0;}); t.sendGross=0; t.cardGross=0; t.cardOwed=0; 
   Object.keys(state.days).forEach(function(ds){
     if(before ? ds>=date : ds>date) return;
-    var e=(state.days[ds].entries||{})[companyId]; if(!e) return;
-    Object.keys(t).forEach(function(k){ t[k]+=n(e[k]); });
+    var raw=(state.days[ds].entries||{})[companyId]; if(!raw) return;
+    var e=Object.assign(emptyEntry(),raw);
+    CUM_KEYS.forEach(function(k){ t[k]+=n(e[k]); });
+    t.sendGross+=sendGross(e); t.cardGross+=cardGross(e);
+    if(comp.cardMode==="pos") t.cardOwed+=cardGross(e);
+    /* commission separate, never in main hisab */
   });
   Object.keys(t).forEach(function(k){ t[k]=r2(t[k]); });
   return t;
 }
-/* derived per-company position at end of `date` */
-function companyPos(company, date){
-  var cum=companyCum(company.id,date,false);
-  var owedTotal=r2(cum.cashSend-cum.payout-cum.confirmed);      /* not yet restored to limit */
-  var toHand=r2(cum.cashSend-cum.payout-cum.handed);             /* still in shop cash, to give manager */
-  var awaiting=r2(cum.handed-cum.confirmed);                     /* with manager, deposit not confirmed */
-  var limitLeft=r2(n(company.limit)-owedTotal);                  /* card sends net out: auto-credit */
-  return {cum:cum, owedTotal:owedTotal, toHand:toHand, awaiting:awaiting, limitLeft:limitLeft};
+function posFromCum(company,date,cum){
+  var base=limitFor(company,date);
+  var owedRaw=r2(cum.sendGross + cum.cardOwed - cum.payout - cum.refund + cum.adjustment + cum.chargeback - cum.confirmed + cum.reimbursement);
+  var owed=r2(Math.max(0,owedRaw));
+  var excess=r2(Math.max(0,-owedRaw));
+  var awaiting=r2(cum.handed-cum.confirmed);
+  var toHand=r2(Math.max(0, owed-Math.max(0,awaiting)));
+  var e=entry(date,company.id,false);
+  var portalLimit=(e.portalLimit===""||e.portalLimit===null||e.portalLimit===undefined)?null:n(e.portalLimit);
+  var limitLeft=r2(base-owed);
+  if(excess>0 && portalLimit!==null && portalLimit>base) limitLeft=portalLimit;
+  return {cum:cum, baseLimit:base, owedRaw:owedRaw, owedTotal:owed, excess:excess, toHand:toHand,
+    awaiting:awaiting, extraHanded:r2(Math.max(0,-awaiting)), remaining:r2(toHand+Math.max(0,awaiting)),
+    limitLeft:limitLeft, portalLimit:portalLimit};
 }
-function companyDayNetCash(date){ /* cash effect of all companies that day */
-  var d=day(date,false), send=0,pay=0,handed=0;
-  state.companies.forEach(function(c){ var e=d.entries[c.id]; if(!e) return;
-    send+=n(e.cashSend); pay+=n(e.payout); handed+=n(e.handed); });
-  return {send:r2(send),payout:r2(pay),handed:r2(handed),net:r2(send-pay-handed)};
+function companyPos(company, date){ return posFromCum(company,date,companyCum(company.id,date,false)); }
+function openingPos(company,date){
+  var prev=Object.keys(state.days).filter(function(ds){return ds<date;}).sort().pop();
+  if(prev && state.days[prev].snapshot && state.days[prev].snapshot.companies && state.days[prev].snapshot.companies[company.id]){
+    var sn=state.days[prev].snapshot.companies[company.id];
+    return {limitLeft:n(sn.limitLeft), owedTotal:n(sn.owedTotal), excess:n(sn.excess), awaiting:n(sn.awaiting), snapshot:true, from:prev};
+  }
+  if(!prev) return {limitLeft:limitFor(company,date), owedTotal:0, excess:0, awaiting:0, snapshot:false, from:null};
+  var p=companyPos(company,prev);
+  return {limitLeft:p.limitLeft, owedTotal:p.owedTotal, excess:p.excess, awaiting:p.awaiting, snapshot:false, from:prev};
+}
+function makeSnapshot(date){
+  var snap={at:new Date().toISOString(), companies:{}, cashExpected:cashExpected(date),
+    countedCash:(day(date,false).countedCash==null?null:n(day(date,false).countedCash))};
+  state.companies.forEach(function(c){ var p=companyPos(c,date);
+    snap.companies[c.id]={limitLeft:p.limitLeft,owedTotal:p.owedTotal,excess:p.excess,awaiting:p.awaiting,baseLimit:p.baseLimit}; });
+  return snap;
+}
+function companyDayNetCash(date){
+  var d=day(date,false), send=0,pay=0,handed=0,refund=0,reimbCash=0,cardPos=0;
+  state.companies.forEach(function(c){ var raw=d.entries[c.id]; if(!raw) return;
+    var e=Object.assign(emptyEntry(),raw);
+    send+=sendGross(e); pay+=n(e.payout); handed+=n(e.handed); refund+=n(e.refund); reimbCash+=n(e.reimbursementCash);
+    if(c.cardMode==="pos") cardPos+=cardGross(e); });
+  return {send:r2(send),payout:r2(pay),handed:r2(handed),refund:r2(refund),reimbCash:r2(reimbCash),cardPos:r2(cardPos),
+    net:r2(send-pay-handed-refund+reimbCash)};
+}
+function bakiDayNet(date){
+  var g=0,r=0;
+  state.baki.forEach(function(b){ if(b.date!==date) return;
+    if(b.type==="given") g+=n(b.amount); else r+=n(b.amount); });
+  return {given:r2(g),repaid:r2(r),net:r2(r-g)};
 }
 function openingFor(date){
   var d=day(date,false);
@@ -346,12 +413,13 @@ function openingFor(date){
   var prev=Object.keys(state.days).filter(function(ds){return ds<date;}).sort().pop();
   if(!prev) return {value:0,auto:true};
   var pd=day(prev,false);
+  if(pd.snapshot && pd.snapshot.countedCash!==null && pd.snapshot.countedCash!==undefined) return {value:n(pd.snapshot.countedCash),auto:true};
   if(pd.countedCash!==null && pd.countedCash!==undefined && pd.countedCash!=="") return {value:n(pd.countedCash),auto:true};
   return {value:cashExpected(prev),auto:true};
 }
 function cashExpected(date){
-  var d=day(date,false), net=companyDayNetCash(date);
-  return r2(openingFor(date).value + n(d.cashIn) - n(d.cashOut) + net.net);
+  var d=day(date,false), net=companyDayNetCash(date), bk=bakiDayNet(date);
+  return r2(openingFor(date).value + n(d.cashIn) - n(d.cashOut) + net.net + bk.net);
 }
 function bakiBalances(){
   var map={};
@@ -370,39 +438,70 @@ function bakiTotals(filterFn){
     if(b.type==="given") g+=n(b.amount); else r+=n(b.amount); });
   return {given:r2(g), repaid:r2(r)};
 }
+function isLocked(date){ return !!day(date,false).locked; }
+function audit(action,detail){ state.audit.push({at:new Date().toISOString(),date:currentDate,action:action,detail:detail||""}); }
 
 var toastTimer=null;
 function toast(msg){ var t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show");
   clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.classList.remove("show");},2200); }
 
 /* ---------- rendering ---------- */
+
+function renderLockBar(){
+  var d=day(currentDate,false), bar=document.getElementById("lockBar");
+  if(d.locked){
+    bar.innerHTML='<span class="chip red">🔒 '+currentDate+' দিন বন্ধ (lock) করা আছে</span>'+
+      '<button class="btn small" id="unlockDayBtn">কারণ লিখে খুলুন</button>'+
+      '<span class="muted small">বন্ধ দিনে হিসাব বদলানো যাবে না, adjustment দিতে হলে আগে খুলুন।</span>';
+  } else {
+    bar.innerHTML='<span class="chip">🔓 '+currentDate+' দিন খোলা আছে</span>'+
+      '<button class="btn small" id="closeDayBtn">✓ দিন বন্ধ করুন (closing snapshot)</button>'+
+      '<span class="muted small">বন্ধ করলে কালকের opening limit/cash এই closing থেকে আসবে।</span>';
+  }
+  var cb=document.getElementById("closeDayBtn"), ub=document.getElementById("unlockDayBtn");
+  if(cb) cb.addEventListener("click",function(){
+    if(!confirm(currentDate+" দিন বন্ধ করবেন? Closing snapshot জমা হবে, পরে বদলাতে কারণ লিখে খুলতে হবে।")) return;
+    var dd=day(currentDate,true); dd.snapshot=makeSnapshot(currentDate); dd.locked=true; dd.closedAt=new Date().toISOString();
+    audit("close-day",currentDate); save(); renderAll(); toast("দিন বন্ধ হলো, closing snapshot জমা হয়েছে");
+  });
+  if(ub) ub.addEventListener("click",function(){
+    var reason=prompt("দিন খোলার কারণ লিখুন:"); if(!reason) return;
+    var dd=day(currentDate,true); dd.locked=false; audit("unlock-day",reason); save(); renderAll(); toast("দিন খোলা হলো, কারণ audit-এ রইলো");
+  });
+}
 function renderTiles(){
-  var net=companyDayNetCash(currentDate);
-  var owed=0, awaiting=0;
-  state.companies.forEach(function(c){ var p=companyPos(c,currentDate); owed+=Math.max(0,p.toHand); awaiting+=Math.max(0,p.awaiting); });
+  var net=companyDayNetCash(currentDate), bk=bakiDayNet(currentDate);
+  var owed=0, awaiting=0, excess=0;
+  state.companies.forEach(function(c){ var p=companyPos(c,currentDate); owed+=p.toHand; awaiting+=Math.max(0,p.awaiting); excess+=p.excess; });
   var due=bakiBalances().reduce(function(s,b){return s+Math.max(0,b.due);},0);
   var exp=cashExpected(currentDate);
   document.getElementById("summaryTiles").innerHTML =
     tile("আজ ক্যাশে নেট (কোম্পানি)", fmt(net.net), net.net<0?"bad":"good") +
     tile("রাতে ক্যাশ থাকার কথা", fmt(exp), "") +
     tile("ম্যানেজারকে দেওয়ার বাকি", fmt(owed), owed>0?"warn":"good") +
-    tile("কাস্টমার বাকি পাওনা", fmt(due), due>0?"warn":"good");
+    tile("বেশি জমা / কোম্পানি পাওনা", fmt(excess), excess>0?"warn":"good");
   function tile(t,v,cls){ return '<div class="tile '+cls+'"><div class="t">'+t+'</div><div class="v num">'+v+'</div></div>'; }
 }
 function renderCash(){
-  var d=day(currentDate,false), open=openingFor(currentDate), net=companyDayNetCash(currentDate);
+  var d=day(currentDate,false), open=openingFor(currentDate), net=companyDayNetCash(currentDate), bk=bakiDayNet(currentDate);
   setVal("openingCash", d.openingCash===null||d.openingCash===undefined?"":d.openingCash, open.value);
   setVal("countedCash", d.countedCash===null||d.countedCash===undefined?"":d.countedCash);
   setVal("cashIn", d.cashIn||""); setVal("cashOut", d.cashOut||"");
   var note=document.getElementById("dayNote"); if(document.activeElement!==note) note.value=d.note||"";
+  ["openingCash","countedCash","cashIn","cashOut","dayNote"].forEach(function(id){ document.getElementById(id).disabled=!!d.locked; });
   var exp=cashExpected(currentDate);
   document.getElementById("cashLines").innerHTML =
     line("সকালের ক্যাশ"+(open.auto?' <span class="chip blue">আগের দিন থেকে</span>':""), fmt(open.value)) +
-    line("＋ কোম্পানি cash send", fmt(net.send)) +
+    line("＋ কোম্পানি cash send (principal+fee)", fmt(net.send)) +
     line("− কোম্পানি payout", fmt(-net.payout)) +
     line("− ম্যানেজারকে দেওয়া", fmt(-net.handed)) +
+    line("− Refund/cancel ক্যাশ ফেরত", fmt(-net.refund)) +
+    line("＋ কোম্পানি ফেরত দিলো (ক্যাশে)", fmt(net.reimbCash)) +
+    line("− কাস্টমার বাকি দিলাম (ক্যাশ থেকে গেল)", fmt(-bk.given)) +
+    line("＋ বাকি ফেরত পেলাম (ক্যাশে ঢুকলো)", fmt(bk.repaid)) +
     line("＋ অন্য ক্যাশ ঢুকেছে", fmt(n(d.cashIn))) +
     line("− অন্য ক্যাশ বের হয়েছে", fmt(-n(d.cashOut))) +
+    (net.cardPos?line("Card POS bank-এ পাওনা (ক্যাশে না)", fmt(net.cardPos)):"") +
     '<div class="rowline total"><span>রাতে ক্যাশ থাকার কথা</span><span class="num">'+fmt(exp)+"</span></div>";
   var flag=document.getElementById("cashFlag");
   if(d.countedCash===null||d.countedCash===undefined||d.countedCash===""){
@@ -423,41 +522,101 @@ function setVal(id,val,placeholder){
 </script>
 <script>
 "use strict";
+
 function renderCompanies(){
-  var wrap=document.getElementById("companyList");
+  var wrap=document.getElementById("companyList"), locked=isLocked(currentDate);
   wrap.innerHTML=state.companies.map(function(c){
-    var e=entry(currentDate,c.id,false), p=companyPos(c,currentDate);
+    var e=entry(currentDate,c.id,false), p=companyPos(c,currentDate), op=openingPos(c,currentDate);
     var status="";
-    if(p.owedTotal>0 && p.toHand>0) status='<span class="chip amber">ম্যানেজারকে দিতে বাকি '+fmt(p.toHand)+"</span>";
-    if(p.awaiting>0) status+=' <span class="chip blue">জমা confirm বাকি '+fmt(p.awaiting)+"</span>";
-    if(p.owedTotal===0) status='<span class="chip">✓ সব জমা হয়েছে</span>';
-    if(p.owedTotal<0) status='<span class="chip blue">কোম্পানির কাছে পাওনা '+fmt(-p.owedTotal)+"</span>";
-    function field(key,label){
-      return '<div><label>'+label+'</label><input type="number" step="0.01" min="0" data-company="'+c.id+'" data-field="'+key+'" value="'+(e[key]||"")+'" placeholder="0"></div>';
+    if(p.excess>0) status='<span class="chip blue">বেশি জমা / কোম্পানি পাওনা '+fmt(p.excess)+"</span>";
+    else if(p.remaining>0) status='<span class="chip amber">বাকি রইলো '+fmt(p.remaining)+"</span>";
+    else status='<span class="chip">✓ সব জমা হয়েছে</span>';
+    if(p.extraHanded>0) status+=' <span class="chip red">দেওয়ার চেয়ে বেশি confirm '+fmt(p.extraHanded)+"</span>";
+    function field(key,label,step){
+      return '<div><label>'+label+'</label><input type="number" step="'+(step||"0.01")+'" min="0" '+(locked?"disabled":"")+' data-company="'+c.id+'" data-field="'+key+'" value="'+(e[key]||"")+'" placeholder="0"></div>';
     }
+    function pfield(key,label){
+      return '<div><label>'+label+'</label><input type="number" step="0.01" min="0" '+(locked?"disabled":"")+' data-company="'+c.id+'" data-field="'+key+'" value="'+(e[key]===""||e[key]==null?"":e[key])+'" placeholder="portal"></div>';
+    }
+    var warns=[];
+    if(sendGross(e)>=2000) warns.push("Cash send €2,000 বা বেশি — Italy-তে agent দিয়ে cash transfer-এ restriction আছে, নিয়ম মেনে করুন।");
+    if(p.limitLeft<0) warns.push("বাকি লিমিট minus হয়ে গেছে, send আটকে যেতে পারে।");
+    if(p.awaiting<0) warns.push("জমা confirm, ম্যানেজারকে দেওয়ার চেয়ে বেশি — বেশি জমা হিসেবে ধরা হয়েছে, receipt মিলিয়ে দেখুন।");
+    if(n(e.handed)>0 && p.toHand===0 && p.excess>0) warns.push("বাকি না থাকলেও ম্যানেজারকে দেওয়া বসানো আছে — বেশি জমা হবে।");
+    var portalRows="";
+    function prow(label,appVal,portalVal){
+      if(portalVal===""||portalVal===null||portalVal===undefined) return "";
+      var v=r2(appVal-n(portalVal));
+      return '<div class="rowline"><span>Portal মিল: '+label+'</span><span class="num '+(v===0?"pos":"neg")+'">'+(v===0?"✓ মিলেছে":"পার্থক্য "+fmt(v))+"</span></div>";
+    }
+    portalRows=prow("send gross",sendGross(e),e.portalSend)+prow("payout",n(e.payout),e.portalPayout)+
+      prow("কমিশন",n(e.commission),e.portalCommission)+prow("বাকি লিমিট",p.limitLeft,e.portalLimit);
+    var evs=(state.events||[]).filter(function(x){return x.companyId===c.id && x.date===currentDate;});
+    var evHtml=evs.length?evs.map(function(x){
+      return '<div class="rowline"><span>'+esc(x.time||"")+" · "+(x.type==="handed"?"ম্যানেজারকে দিলাম":x.type==="confirmed"?"জমা confirm":"কোম্পানি ফেরত")+
+        (x.receiverTick?" ✓ receiver tick":"")+(x.receiptRef?" · receipt "+esc(x.receiptRef):"")+(x.denominations?" · "+esc(x.denominations):"")+
+        '</span><span class="num">'+fmt(n(x.amount))+"</span></div>"; }).join("")
+      :'<p class="muted small">আজ কোনো handover/deposit event নেই।</p>';
     return '<div class="company"><div class="chead"><span class="cname">'+esc(c.name)+'</span><span>'+status+"</span></div>"+
-      '<div class="cstats">'+
-        '<span class="stat">লিমিট <b class="num">'+fmt(n(c.limit))+"</b></span>"+
-        '<span class="stat">বাকি লিমিট <b class="num '+(p.limitLeft<0?"neg":"")+'">'+fmt(p.limitLeft)+"</b></span>"+
-        '<span class="stat">ম্যানেজারকে দিতে বাকি <b class="num">'+fmt(Math.max(0,p.toHand))+"</b></span>"+
-        '<span class="stat">জমা confirm বাকি <b class="num">'+fmt(Math.max(0,p.awaiting))+"</b></span>"+
+      '<div class="five">'+
+        '<div class="stat"><span>কালকে শেষ লিমিট</span><b class="num">'+fmt(op.limitLeft)+"</b></div>"+
+        '<div class="stat"><span>জমা দিতে দিসি (confirm বাকি)</span><b class="num">'+fmt(Math.max(0,p.awaiting))+"</b></div>"+
+        '<div class="stat"><span>আজ জমা confirm হইছে</span><b class="num">'+fmt(n(e.confirmed))+"</b></div>"+
+        '<div class="stat"><span>বাকি রইলো</span><b class="num">'+fmt(p.remaining)+"</b></div>"+
+        '<div class="stat"><span>বেশি জমা</span><b class="num">'+fmt(p.excess)+"</b></div>"+
       "</div>"+
+      '<div class="cstats">'+
+        '<span class="stat">লিমিট <b class="num">'+fmt(p.baseLimit)+"</b></span>"+
+        '<span class="stat">এখন বাকি লিমিট <b class="num '+(p.limitLeft<0?"neg":"")+'">'+fmt(p.limitLeft)+"</b></span>"+
+        '<span class="stat">ম্যানেজারকে দিতে বাকি <b class="num">'+fmt(p.toHand)+"</b></span>"+
+        '<span class="stat">কমিশন (আলাদা, মূল হিসাবে না) <b class="num">'+fmt(n(e.commission))+"</b></span>"+
+      "</div>"+
+      warns.map(function(w){return '<div class="warnbox">⚠️ '+w+"</div>";}).join("")+
       '<div class="grid c4">'+
-        field("cashSend","Cash send (ক্যাশে জমা)")+
-        field("cardSend","Card send (সরাসরি credit)")+
+        field("sendPrincipal","Cash send principal")+
+        field("sendFee","Cash send fee")+
+        field("sendCount","Send সংখ্যা","1")+
         field("payout","Payout (ক্যাশ থেকে গেল)")+
-        field("commission","কমিশন মোট (ঐচ্ছিক)")+
-        field("handed","ম্যানেজারকে দিলাম")+
-        field("confirmed","জমা confirm হলো")+
-        '<div><label>&nbsp;</label><button class="btn small" data-action="handAll" data-company="'+c.id+'">✓ সব দিলাম</button></div>'+
-        '<div><label>&nbsp;</label><button class="btn small" data-action="confirmAll" data-company="'+c.id+'">✓ সব জমা confirm</button></div>'+
-      "</div></div>";
+        field("payoutCount","Payout সংখ্যা","1")+
+        field("cardPrincipal","Card principal")+
+        field("cardFee","Card fee")+
+        field("cardCount","Card সংখ্যা","1")+
+        field("commission","কমিশন মোট (আলাদা)")+
+        field("refund","Refund/cancel ফেরত")+
+        field("reimbursement","কোম্পানি ফেরত দিলো (মোট)")+
+        field("reimbursementCash","তার মধ্যে ক্যাশে পেলাম")+
+        field("chargeback","Chargeback / reversal")+
+        field("adjustment","Adjustment (+/−)")+
+        field("handed","ম্যানেজারকে দিলাম (আজ মোট)")+
+        field("confirmed","জমা confirm হলো (আজ মোট)")+
+        '<div><label>&nbsp;</label><button class="btn small" '+(locked?"disabled":"")+' data-action="handAll" data-company="'+c.id+'">✓ সব দিলাম</button></div>'+
+        '<div><label>&nbsp;</label><button class="btn small" '+(locked?"disabled":"")+' data-action="confirmAll" data-company="'+c.id+'">✓ সব জমা confirm</button></div>'+
+      "</div>"+
+      '<p class="muted small" style="margin-top:8px">Send gross (principal+fee): <b class="num">'+fmt(sendGross(e))+'</b> · Card gross: <b class="num">'+fmt(cardGross(e))+
+        (c.cardMode==="pos"?" · Card দোকানের POS: কোম্পানিকে দিতে হবে, bank-এ পাওনা":" · Card সরাসরি company credit: ক্যাশ/বাকিতে ধরা হয় না")+"</p>"+
+      '<details><summary>Portal-এর সঙ্গে মিলান</summary><div class="grid c4" style="margin-top:10px">'+
+        pfield("portalSend","Portal send gross")+pfield("portalPayout","Portal payout")+
+        pfield("portalCommission","Portal কমিশন")+pfield("portalLimit","Portal বাকি লিমিট")+
+      "</div>"+portalRows+"</details>"+
+      '<details><summary>Handover / deposit event (proof)</summary>'+
+        '<div class="grid c4" style="margin-top:10px">'+
+          '<div><label>ধরন</label><select id="evType-'+c.id+'" '+(locked?"disabled":"")+'><option value="handed">ম্যানেজারকে দিলাম</option><option value="confirmed">জমা confirm</option><option value="reimbursement">কোম্পানি ফেরত</option></select></div>'+
+          '<div><label>টাকা (€)</label><input type="number" step="0.01" min="0" id="evAmt-'+c.id+'" '+(locked?"disabled":"")+' placeholder="0"></div>'+
+          '<div><label>নোটের হিসাব (ঐচ্ছিক)</label><input type="text" id="evDenom-'+c.id+'" '+(locked?"disabled":"")+' placeholder="যেমন 100×5, 50×2"></div>'+
+          '<div><label>Receipt ref (ঐচ্ছিক)</label><input type="text" id="evRef-'+c.id+'" '+(locked?"disabled":"")+' placeholder=""></div>'+
+        "</div>"+
+        '<label style="margin-top:10px"><input type="checkbox" id="evTick-'+c.id+'" '+(locked?"disabled":"")+' style="width:auto;min-height:0"> Receiver tick / sign পেয়েছি</label>'+
+        '<button class="btn small primary" '+(locked?"disabled":"")+' data-action="addEvent" data-company="'+c.id+'">＋ Event যোগ করুন</button>'+
+        '<div style="margin-top:10px">'+evHtml+"</div></details>"+
+      "</div>";
   }).join("");
-  /* settings */
   document.getElementById("companySettings").innerHTML=state.companies.map(function(c){
-    return '<div class="grid c2" style="margin-bottom:8px">'+
+    return '<div class="grid c3" style="margin-bottom:8px">'+
       '<div><label>কোম্পানির নাম</label><input type="text" data-setname="'+c.id+'" value="'+esc(c.name)+'"></div>'+
-      '<div><label>লিমিট (€)</label><input type="number" step="0.01" min="0" data-setlimit="'+c.id+'" value="'+(c.limit||"")+'" placeholder="0"></div></div>';
+      '<div><label>লিমিট (€) — আজ থেকে</label><input type="number" step="0.01" min="0" data-setlimit="'+c.id+'" value="'+(limitFor(c,currentDate)||"")+'" placeholder="0"></div>'+
+      '<div><label>Card payment</label><select data-setcard="'+c.id+'">'+
+        '<option value="company"'+(c.cardMode!=="pos"?" selected":"")+'>সরাসরি company credit</option>'+
+        '<option value="pos"'+(c.cardMode==="pos"?" selected":"")+'>দোকানের POS (bank-এ আসে)</option></select></div></div>';
   }).join("");
 }
 function renderBaki(){
@@ -479,46 +638,53 @@ function renderBaki(){
       : '<p class="muted">আজ কোনো বাকি লেনদেন নেই।</p>');
 }
 function monthOf(date){ return date.slice(0,7); }
+
 function renderReport(){
   var m=document.getElementById("monthInput").value || monthOf(currentDate);
-  var net=companyDayNetCash(currentDate), d=day(currentDate,false), exp=cashExpected(currentDate);
+  var net=companyDayNetCash(currentDate), d=day(currentDate,false), exp=cashExpected(currentDate), bk=bakiDayNet(currentDate);
   var bt=bakiTotals(function(b){return b.date===currentDate;});
   var bm=bakiTotals(function(b){return monthOf(b.date)===m;});
-  var html='<div class="card"><h2>📅 দিনের রিপোর্ট — '+currentDate+"</h2>"+
+  var html='<div class="card"><h2>📅 দিনের রিপোর্ট — '+currentDate+(d.locked?" 🔒":"")+"</h2>"+
     line("সকালের ক্যাশ",fmt(openingFor(currentDate).value))+
-    line("কোম্পানি cash send",fmt(net.send))+line("কোম্পানি payout",fmt(-net.payout))+
-    line("ম্যানেজারকে দেওয়া",fmt(-net.handed))+
+    line("কোম্পানি cash send gross",fmt(net.send))+line("কোম্পানি payout",fmt(-net.payout))+
+    line("ম্যানেজারকে দেওয়া",fmt(-net.handed))+line("Refund ফেরত",fmt(-net.refund))+
+    line("বাকি দিলাম / ফেরত পেলাম",fmt(-bk.given)+" / "+fmt(bk.repaid))+
     line("অন্য ঢুকেছে / বের হয়েছে",fmt(n(d.cashIn))+" / "+fmt(-n(d.cashOut)))+
     line("রাতে ক্যাশ থাকার কথা",fmt(exp))+
-    line("রাতে গুনে পাওয়া",(d.countedCash===null||d.countedCash===undefined||d.countedCash==="")?"—":fmt(n(d.countedCash)))+
-    line("আজ বাকি দিলাম / ফেরত পেলাম",fmt(bt.given)+" / "+fmt(bt.repaid))+"</div>";
-  /* monthly per company */
+    line("রাতে গুনে পাওয়া",(d.countedCash===null||d.countedCash===undefined||d.countedCash==="")?"—":fmt(n(d.countedCash)))+"</div>";
+  html+='<div class="card"><h2>🏢 কোম্পানি ৫-নম্বর হিসাব — '+currentDate+'</h2><div style="overflow-x:auto"><table>'+
+    "<tr><th>কোম্পানি</th><th>কালকে শেষ লিমিট</th><th>জমা দিতে দিসি</th><th>আজ confirm</th><th>বাকি রইলো</th><th>বেশি জমা</th><th>এখন বাকি লিমিট</th></tr>"+
+    state.companies.map(function(c){ var p=companyPos(c,currentDate), op=openingPos(c,currentDate), e=entry(currentDate,c.id,false);
+      return "<tr><td>"+esc(c.name)+'</td><td class="num">'+fmt(op.limitLeft)+'</td><td class="num">'+fmt(Math.max(0,p.awaiting))+
+        '</td><td class="num">'+fmt(n(e.confirmed))+'</td><td class="num">'+fmt(p.remaining)+'</td><td class="num">'+fmt(p.excess)+
+        '</td><td class="num">'+fmt(p.limitLeft)+"</td></tr>"; }).join("")+"</table></div></div>";
   var rows=state.companies.map(function(c){
-    var t={cashSend:0,cardSend:0,payout:0,handed:0,confirmed:0,commission:0};
+    var t={sendGross:0,cardGross:0,payout:0,handed:0,confirmed:0,commission:0,refund:0,reimbursement:0};
     Object.keys(state.days).forEach(function(ds){ if(monthOf(ds)!==m) return;
-      var e=(state.days[ds].entries||{})[c.id]; if(!e) return;
-      Object.keys(t).forEach(function(k){t[k]+=n(e[k]);}); });
+      var raw=(state.days[ds].entries||{})[c.id]; if(!raw) return;
+      var e=Object.assign(emptyEntry(),raw);
+      t.sendGross+=sendGross(e); t.cardGross+=cardGross(e);
+      ["payout","handed","confirmed","commission","refund","reimbursement"].forEach(function(k){t[k]+=n(e[k]);}); });
     var p=companyPos(c,currentDate);
-    return "<tr><td>"+esc(c.name)+'</td><td class="num">'+fmt(t.cashSend)+'</td><td class="num">'+fmt(t.cardSend)+
+    return "<tr><td>"+esc(c.name)+'</td><td class="num">'+fmt(t.sendGross)+'</td><td class="num">'+fmt(t.cardGross)+
       '</td><td class="num">'+fmt(t.payout)+'</td><td class="num">'+fmt(t.handed)+'</td><td class="num">'+fmt(t.confirmed)+
-      '</td><td class="num">'+fmt(t.commission)+'</td><td class="num">'+fmt(Math.max(0,p.toHand))+
+      '</td><td class="num">'+fmt(t.commission)+'</td><td class="num">'+fmt(p.remaining)+'</td><td class="num">'+fmt(p.excess)+
       '</td><td class="num">'+fmt(p.limitLeft)+"</td></tr>";
   }).join("");
   html+='<div class="card"><h2>🗓️ মাসের রিপোর্ট — '+m+"</h2>"+
-    '<div style="overflow-x:auto"><table><tr><th>কোম্পানি</th><th>Cash send</th><th>Card send</th><th>Payout</th><th>ম্যানেজারকে</th><th>জমা confirm</th><th>কমিশন</th><th>দিতে বাকি*</th><th>বাকি লিমিট*</th></tr>'+
+    '<div style="overflow-x:auto"><table><tr><th>কোম্পানি</th><th>Send gross</th><th>Card gross</th><th>Payout</th><th>ম্যানেজারকে</th><th>জমা confirm</th><th>কমিশন</th><th>বাকি রইলো*</th><th>বেশি জমা*</th><th>বাকি লিমিট*</th></tr>'+
     rows+"</table></div>"+
-    '<p class="muted small">* দিতে বাকি আর বাকি লিমিট আজকের তারিখ ('+currentDate+") পর্যন্ত হিসাব, আগের মাসের বকেয়া থাকলে সেটাও ধরা আছে।</p>"+
+    '<p class="muted small">* আজকের তারিখ ('+currentDate+") পর্যন্ত হিসাব, আগের মাসের বকেয়া/বেশি জমা থাকলে সেটাও ধরা আছে।</p>"+
     line("মাসে বাকি দিলাম",fmt(bm.given))+line("মাসে বাকি ফেরত পেলাম",fmt(bm.repaid))+"</div>";
-  /* daily rows in month */
   var days=Object.keys(state.days).filter(function(ds){return monthOf(ds)===m;}).sort();
   if(days.length){
     html+='<div class="card"><h2>দিন অনুযায়ী — '+m+'</h2><div style="overflow-x:auto"><table>'+
-      "<tr><th>তারিখ</th><th>Cash send</th><th>Payout</th><th>ম্যানেজারকে</th><th>ক্যাশ থাকার কথা</th><th>গুনে পাওয়া</th><th>কম-বেশি</th></tr>"+
-      days.map(function(ds){ var dd=day(ds,false), nn=companyDayNetCash(ds), ee=cashExpected(ds);
+      "<tr><th>তারিখ</th><th>Send gross</th><th>Payout</th><th>ম্যানেজারকে</th><th>বাকি নেট</th><th>ক্যাশ থাকার কথা</th><th>গুনে পাওয়া</th><th>কম-বেশি</th></tr>"+
+      days.map(function(ds){ var dd=day(ds,false), nn=companyDayNetCash(ds), ee=cashExpected(ds), bb=bakiDayNet(ds);
         var counted=(dd.countedCash===null||dd.countedCash===undefined||dd.countedCash==="")?null:n(dd.countedCash);
         var diff=counted===null?null:r2(counted-ee);
-        return "<tr><td>"+ds+'</td><td class="num">'+fmt(nn.send)+'</td><td class="num">'+fmt(nn.payout)+
-          '</td><td class="num">'+fmt(nn.handed)+'</td><td class="num">'+fmt(ee)+'</td><td class="num">'+
+        return "<tr><td>"+ds+(dd.locked?" 🔒":"")+'</td><td class="num">'+fmt(nn.send)+'</td><td class="num">'+fmt(nn.payout)+
+          '</td><td class="num">'+fmt(nn.handed)+'</td><td class="num">'+fmt(bb.net)+'</td><td class="num">'+fmt(ee)+'</td><td class="num">'+
           (counted===null?"—":fmt(counted))+'</td><td class="num '+(diff===null?"":diff<0?"neg":diff>0?"warn":"pos")+'">'+
           (diff===null?"—":fmt(diff))+"</td></tr>"; }).join("")+"</table></div></div>";
   }
@@ -533,7 +699,7 @@ function renderAll(){
   document.querySelectorAll("[data-part]").forEach(function(b){
     b.classList.toggle("active",b.getAttribute("data-part")===currentPart); });
   var di=document.getElementById("dateInput"); if(di.value!==currentDate) di.value=currentDate;
-  renderTiles(); renderCash(); renderCompanies(); renderBaki(); renderReport();
+  renderLockBar(); renderTiles(); renderCash(); renderCompanies(); renderBaki(); renderReport();
   document.getElementById("lockNowBtn").classList.toggle("hidden",!state.pinHash);
   var rpw=document.getElementById("resetPinWrap"); if(rpw) rpw.classList.toggle("hidden",!state.pinHash);
   if(window.IBA5Sync) window.IBA5Sync.renderStatus();
@@ -568,45 +734,81 @@ document.getElementById("printBtn").addEventListener("click",function(){
 });
 [["openingCash","openingCash"],["countedCash","countedCash"],["cashIn","cashIn"],["cashOut","cashOut"]].forEach(function(pair){
   document.getElementById(pair[0]).addEventListener("input",function(e){
+    if(isLocked(currentDate)){ toast("দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); renderAll(); return; }
     var d=day(currentDate,true);
     d[pair[1]] = e.target.value==="" ? (pair[1]==="cashIn"||pair[1]==="cashOut"?0:null) : n(e.target.value);
     save(); softRender();
   });
 });
 document.getElementById("dayNote").addEventListener("input",function(e){
+  if(isLocked(currentDate)) return;
   day(currentDate,true).note=e.target.value; save();
 });
 document.getElementById("companyList").addEventListener("input",function(e){
   var cid=e.target.getAttribute("data-company"), f=e.target.getAttribute("data-field");
   if(!cid||!f) return;
-  entry(currentDate,cid,true)[f]=n(e.target.value); save(); softRender();
+  if(isLocked(currentDate)){ toast("দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); renderAll(); return; }
+  var en=entry(currentDate,cid,true);
+  en[f]=e.target.value===""?(f.indexOf("portal")===0?"":0):n(e.target.value);
+  if(f==="sendPrincipal"||f==="sendFee") en.cashSend=sendGross(en);
+  if(f==="cardPrincipal"||f==="cardFee") en.cardSend=cardGross(en);
+  if(f==="adjustment" && n(e.target.value)!==0 && !en.adjustmentReason){
+    var rs=prompt("Adjustment-এর কারণ লিখুন:"); if(rs){ en.adjustmentReason=rs; audit("adjustment",cid+" "+e.target.value+" "+rs); } }
+  storeEntry(currentDate,cid,en); save(); softRender();
 });
+
 document.getElementById("companyList").addEventListener("click",function(e){
   var btn=e.target.closest("[data-action]"); if(!btn) return;
+  if(isLocked(currentDate)){ toast("দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
   var cid=btn.getAttribute("data-company"), act=btn.getAttribute("data-action");
   var comp=state.companies.filter(function(c){return c.id===cid;})[0]; if(!comp) return;
-  var before=companyCum(cid,currentDate,true), today=entry(currentDate,cid,true);
+  var today=entry(currentDate,cid,true);
   if(act==="handAll"){
-    var need=r2(before.cashSend-before.payout-before.handed + today.cashSend - today.payout);
-    today.handed=Math.max(0,need); toast(comp.name+": ম্যানেজারকে দেওয়া "+fmt(today.handed)+" বসানো হলো");
+    var p0=companyPos(comp,currentDate);
+    today.handed=r2(n(today.handed)+p0.toHand);
+    toast(comp.name+": ম্যানেজারকে দেওয়া মোট "+fmt(today.handed)+" বসানো হলো");
   } else if(act==="confirmAll"){
-    var awaitAmt=r2(before.handed-before.confirmed + today.handed);
-    today.confirmed=Math.max(0,awaitAmt); toast(comp.name+": জমা confirm "+fmt(today.confirmed)+" বসানো হলো");
+    var p1=companyPos(comp,currentDate);
+    today.confirmed=r2(n(today.confirmed)+Math.max(0,p1.awaiting));
+    toast(comp.name+": জমা confirm মোট "+fmt(today.confirmed)+" বসানো হলো");
+  } else if(act==="addEvent"){
+    var type=document.getElementById("evType-"+cid).value;
+    var amt=n(document.getElementById("evAmt-"+cid).value);
+    if(amt<=0){ toast("Event-এর টাকার পরিমাণ বসান"); return; }
+    var now=new Date();
+    state.events.push({id:uid(),date:currentDate,
+      time:String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0"),
+      companyId:cid,type:type,amount:amt,
+      denominations:document.getElementById("evDenom-"+cid).value.trim(),
+      receiptRef:document.getElementById("evRef-"+cid).value.trim(),
+      receiverTick:document.getElementById("evTick-"+cid).checked});
+    if(type==="handed") today.handed=r2(n(today.handed)+amt);
+    else if(type==="confirmed") today.confirmed=r2(n(today.confirmed)+amt);
+    else if(type==="reimbursement") today.reimbursement=r2(n(today.reimbursement)+amt);
+    toast(comp.name+": event যোগ হলো "+fmt(amt));
   }
-  save(); renderAll();
+  storeEntry(currentDate,cid,today); save(); renderAll();
 });
 document.getElementById("companySettings").addEventListener("input",function(e){
   var nameId=e.target.getAttribute("data-setname"), limitId=e.target.getAttribute("data-setlimit");
+  var commId=e.target.getAttribute("data-setcommission"), cardId=e.target.getAttribute("data-setcard");
   state.companies.forEach(function(c){
     if(c.id===nameId) c.name=e.target.value;
-    if(c.id===limitId) c.limit=n(e.target.value);
+    if(c.id===commId) c.commissionMode=e.target.value;
+    if(c.id===cardId) c.cardMode=e.target.value;
+    if(c.id===limitId){
+      var v=n(e.target.value);
+      c.limitHistory=(c.limitHistory||[]).filter(function(x){return x.from!==currentDate;});
+      c.limitHistory.push({from:currentDate,limit:v}); c.limit=v;
+    }
   });
   save(); softRender();
 });
 document.getElementById("addCompanyBtn").addEventListener("click",function(){
-  state.companies.push({id:uid(),name:"নতুন কোম্পানি",limit:0}); save(); renderAll(); toast("নতুন কোম্পানি যোগ হলো, নাম আর লিমিট বসান");
+  state.companies.push({id:uid(),name:"নতুন কোম্পানি",limit:0,commissionMode:"separate",cardMode:"company",limitHistory:[]}); save(); renderAll(); toast("নতুন কোম্পানি যোগ হলো, নাম আর লিমিট বসান");
 });
 document.getElementById("bakiAddBtn").addEventListener("click",function(){
+  if(isLocked(currentDate)){ toast("দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
   var name=document.getElementById("bakiName").value.trim();
   var amount=n(document.getElementById("bakiAmount").value);
   if(!name){ toast("আগে নাম লিখুন"); return; }
@@ -619,6 +821,7 @@ document.getElementById("bakiAddBtn").addEventListener("click",function(){
 });
 document.getElementById("bakiToday").addEventListener("click",function(e){
   var id=e.target.getAttribute("data-bakidel"); if(!id) return;
+  if(isLocked(currentDate)){ toast("দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
   if(!confirm("এই বাকি লেনদেনটা মুছে ফেলবেন?")) return;
   state.baki=state.baki.filter(function(b){return b.id!==id;}); save(); renderAll();
 });
@@ -639,7 +842,7 @@ document.getElementById("importFile").addEventListener("change",function(e){
     try{ var s=JSON.parse(reader.result);
       if(!s||!Array.isArray(s.companies)||typeof s.days!=="object"||!Array.isArray(s.baki)) throw new Error("bad");
       if(!confirm("Backup ফেরত আনলে এখনকার হিসাব বদলে যাবে। নিশ্চিত?")) return;
-      state=s; save(); renderAll(); toast("Backup ফেরত আনা হলো");
+      state=migrate(s); save(); renderAll(); toast("Backup ফেরত আনা হলো");
     }catch(err){ toast("এই ফাইলটা ঠিক Backup না"); }
     e.target.value="";
   };
@@ -690,7 +893,7 @@ if(state.pinHash && sessionStorage.getItem("sdhUnlocked")!=="1") lockNow();
 window.SDH={getState:function(){return state;},
   setState:function(s){state=s; try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){} renderAll();},
   freshState:freshState, hashPin:hashPin, downloadBackup:downloadBackup,
-  companyPos:companyPos,companyDayNetCash:companyDayNetCash,
+  companyPos:companyPos,openingPos:openingPos,companyDayNetCash:companyDayNetCash,bakiDayNet:bakiDayNet,sendGross:sendGross,cardGross:cardGross,migrate:migrate,
   cashExpected:cashExpected,bakiBalances:bakiBalances,
   setDate:function(d){currentDate=d;renderAll();},renderAll:renderAll,
   setPart:function(p){currentPart=p;renderAll();}};
