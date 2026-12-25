@@ -109,6 +109,19 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
   th,td{padding:7px 5px;font-size:14px}
 }
 @media (max-width:460px){.grid.c2,.grid.c3,.grid.c4{grid-template-columns:1fr 1fr}.tile .v{font-size:19px}}
+
+.subtabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.subtab{padding:14px;border-radius:14px;border:2px solid var(--line);background:#fff;font-weight:800;font-size:18px;cursor:pointer;color:var(--muted)}
+.subtab.active{border-color:var(--green);background:var(--soft);color:var(--green)}
+.khata-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;margin-bottom:14px}
+.khata-toolbar .search{flex:1 1 280px}
+.khata-toolbar .search input{font-size:19px;padding:13px 16px;min-height:52px;border-radius:14px}
+.person{border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:12px;background:#fff}
+.person .phead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.person .pname{font-size:18px;font-weight:800}
+.person .ptotal{font-size:22px;font-weight:800}
+#khataPrint{display:none}
+@media print{body.printing-khata section.part{display:none!important}body.printing-khata #khataPrint{display:block!important}}
 @media print{
   .sidebar,.bottomnav,.topbar .datebox,.no-print,.toast{display:none!important}
   body{background:#fff}.main{padding:0;max-width:none}
@@ -136,7 +149,7 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
     <div class="brand">🏪 IBA5<small>Shop Daily Hisab · দোকানের দৈনিক হিসাব</small></div>
     <button class="navbtn" data-part="cash">💶 ১ · ক্যাশ হিসাব</button>
     <button class="navbtn" data-part="company">🏢 ২ · কোম্পানি ক্রেডিট</button>
-    <button class="navbtn" data-part="baki">📒 ৩ · কাস্টমার বাকি</button>
+    <button class="navbtn" data-part="baki">📒 ৩ · বাকি / জমা</button>
     <button class="navbtn" data-part="report">📊 ৪ · দিন / মাসের রিপোর্ট</button>
     <button class="navbtn" data-part="settings">⚙️ ৫ · Settings</button>
     <div class="sidefoot">Settings থেকে দোকানের mail দিয়ে Google login করলে হিসাব ওই mail-এর Drive-এ sync হবে। Login না থাকলে ডেটা এই PC-র ব্রাউজারেই থাকে।</div>
@@ -175,7 +188,7 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
         <div style="margin-top:12px"><label>নোট (ঐচ্ছিক)</label>
           <input type="text" id="dayNote" placeholder="আজকের কোনো নোট থাকলে লিখুন"></div>
       </div>
-      <p class="muted small">কোম্পানির cash send, payout, ম্যানেজারকে দেওয়া, refund আর কাস্টমার বাকি দেওয়া/ফেরত নিজে নিজে এই হিসাবে যোগ হয়: বাকি দিলে ক্যাশ কমে, ফেরত পেলে ক্যাশ বাড়ে। Card payment ক্যাশে ঢোকে না। ফোন/অ্যাক্সেসরিজের হিসাব দোকানের software-এই থাকে, এখানে নেই।</p>
+      <p class="muted small">কোম্পানির cash send, payout, ম্যানেজারকে দেওয়া, refund আর জমা/বাকির খাতা নিজে নিজে এই হিসাবে যোগ হয়: জমা নিলে ক্যাশ বাড়ে, জমার cash ফেরত দিলে কমে, বাকি দিলে ক্যাশ কমে, বাকি ফেরত পেলে বাড়ে। জমা থেকে send করলে এখানে cash কাটে না — send-এর হিসাব Company tab-এ বসবে, double হবে না। Card payment ক্যাশে ঢোকে না। ফোন/অ্যাক্সেসরিজের হিসাব দোকানের software-এই থাকে, এখানে নেই।</p>
     </section>
 
     <!-- 2 COMPANY -->
@@ -189,28 +202,25 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
       </div>
     </section>
 
-    <!-- 3 BAKI -->
+    <!-- 3 JOMA / BAKI KHATA -->
     <section class="part hidden" id="part-baki">
-      <div class="card">
-        <h2>📒 নতুন বাকি / ফেরত</h2>
-        <div class="grid c4">
-          <div><label>নাম</label><input type="text" id="bakiName" placeholder="কার নামে"></div>
-          <div><label>ধরন</label>
-            <select id="bakiType"><option value="given">বাকি দিলাম</option><option value="repaid">ফেরত পেলাম</option></select></div>
-          <div><label>টাকা (€)</label><input type="number" step="0.01" min="0" id="bakiAmount" placeholder="0"></div>
-          <div><label>নোট (ঐচ্ছিক)</label><input type="text" id="bakiNote" placeholder=""></div>
+      <div class="subtabs no-print">
+        <button class="subtab" id="khataTabJoma">💰 জমা</button>
+        <button class="subtab" id="khataTabBaki">📒 বাকি</button>
+      </div>
+      <div class="tiles no-print" id="khataTiles" style="grid-template-columns:repeat(2,1fr)"></div>
+      <div class="card no-print">
+        <div class="khata-toolbar">
+          <div class="search"><input type="text" id="khataSearch" placeholder="🔍 নাম বা টাকার পরিমাণ লিখুন…" autocomplete="off"></div>
+          <button class="btn primary" id="khataNewBtn">＋ নতুন Entry</button>
+          <button class="btn" id="khataArchiveBtn">🗄️ Archive</button>
+          <button class="btn" id="khataPdfBtn">🖨️ PDF / Print</button>
         </div>
-        <button class="btn primary" id="bakiAddBtn" style="margin-top:12px">＋ যোগ করুন (<span id="bakiDateLabel"></span>)</button>
-        <p class="muted small" style="margin-top:8px">উপরের তারিখ বদলে আগের দিনের বাকিও বসানো যাবে। কাস্টমারের ডকুমেন্ট/পরিচয় নম্বর এখানে লিখবেন না, শুধু নাম।</p>
+        <p class="muted small" id="khataHint"></p>
+        <div id="khataForm"></div>
       </div>
-      <div class="card">
-        <h2>কার কাছে কত বাকি আছে</h2>
-        <div id="bakiBalances"></div>
-      </div>
-      <div class="card">
-        <h2>আজকের বাকি লেনদেন</h2>
-        <div id="bakiToday"></div>
-      </div>
+      <div id="khataList"></div>
+      <div id="khataPrint"></div>
     </section>
 
     <!-- 4 REPORT -->
@@ -269,7 +279,7 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
 <nav class="bottomnav">
   <button data-part="cash"><span class="ic">💶</span>ক্যাশ</button>
   <button data-part="company"><span class="ic">🏢</span>কোম্পানি</button>
-  <button data-part="baki"><span class="ic">📒</span>বাকি</button>
+  <button data-part="baki"><span class="ic">📒</span>বাকি/জমা</button>
   <button data-part="report"><span class="ic">📊</span>রিপোর্ট</button>
   <button data-part="settings"><span class="ic">⚙️</span>Settings</button>
 </nav>
@@ -280,7 +290,7 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
 /* Shop Daily Hisab — data stays in this browser (localStorage). No server, no tracking. */
 var LS_KEY = "shopDailyHisab.v1";
 var DEFAULT_COMPANIES = ["Western Union","Ria","MoneyGram","National Exchange","iTransfer","Monty","Mondial Money","Money Pagamenti"];
-var PART_TITLES = {cash:"১ · ক্যাশ হিসাব", company:"২ · কোম্পানি ক্রেডিট", baki:"৩ · কাস্টমার বাকি", report:"৪ · দিন / মাসের রিপোর্ট", settings:"৫ · Settings"};
+var PART_TITLES = {cash:"১ · ক্যাশ হিসাব", company:"২ · কোম্পানি ক্রেডিট", baki:"৩ · বাকি / জমা", report:"৪ · দিন / মাসের রিপোর্ট", settings:"৫ · Settings"};
 
 function uid(){ return "id" + Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
 function todayStr(){ var d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
@@ -294,23 +304,37 @@ function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){retu
 
 
 function freshState(){
-  return { v:2,
+  return { v:3,
     companies: DEFAULT_COMPANIES.map(function(name){ return {id:uid(), name:name, limit:0, commissionMode:"separate", cardMode:"company", limitHistory:[]}; }),
-    days:{}, baki:[], events:[], audit:[], pinHash:null };
+    days:{}, baki:[], khata:[], bakiCategories:["Cash Money Transfer","বিকাশ / নগদ","Others"], events:[], audit:[], pinHash:null };
 }
 function migrate(st){
   if(!st.events) st.events=[]; if(!st.audit) st.audit=[];
+  if(!Array.isArray(st.khata)) st.khata=[];
+  if(!Array.isArray(st.bakiCategories)||!st.bakiCategories.length) st.bakiCategories=["Cash Money Transfer","বিকাশ / নগদ","Others"];
+  /* old flat baki entries -> person ledger, nothing lost */
+  if(Array.isArray(st.baki) && st.baki.length){
+    var byName={};
+    st.baki.forEach(function(b){
+      var key=(b.name||"").trim().toLowerCase()||"—";
+      if(!byName[key]){ byName[key]={id:uid(),kind:"baki",name:b.name||"—",category:b.category||"Others",
+        createdDate:b.date,archived:false,archivedDate:null,txns:[]}; st.khata.push(byName[key]); }
+      byName[key].txns.push({id:b.id||uid(),date:b.date,type:b.type==="repaid"?"repaid":"given",amount:n(b.amount),note:b.note||""});
+    });
+    st.baki=[];
+  }
+  st.khata.forEach(function(k){ if(!Array.isArray(k.txns)) k.txns=[]; refreshArchived(k); });
   (st.companies||[]).forEach(function(c){
     c.commissionMode="separate"; /* commission always separate */
     if(!c.cardMode) c.cardMode="company";
     if(!Array.isArray(c.limitHistory)) c.limitHistory=[];
   });
-  st.v=2; return st;
+  st.v=3; return st;
 }
 function loadState(){
   try{ var raw=localStorage.getItem(LS_KEY); if(!raw) return freshState();
     var s=JSON.parse(raw);
-    if(!s || !Array.isArray(s.companies) || typeof s.days!=="object" || !Array.isArray(s.baki)) return freshState();
+    if(!s || !Array.isArray(s.companies) || typeof s.days!=="object" || (!Array.isArray(s.baki)&&!Array.isArray(s.khata))) return freshState();
     return migrate(s);
   }catch(e){ return freshState(); }
 }
@@ -401,11 +425,62 @@ function companyDayNetCash(date){
   return {send:r2(send),payout:r2(pay),handed:r2(handed),refund:r2(refund),reimbCash:r2(reimbCash),cardPos:r2(cardPos),
     net:r2(send-pay-handed-refund+reimbCash)};
 }
-function bakiDayNet(date){
+var KHATA_TXN_LABEL={deposit:"জমা রাখলো",sent:"Send / transfer হলো",cashback:"Cash নিয়ে গেল",given:"বাকি দিলাম",repaid:"বাকি ফেরত পেলাম"};
+function khataBalance(k){
+  var bal=0;
+  (k.txns||[]).forEach(function(t){
+    if(t.type==="deposit"||t.type==="given") bal+=n(t.amount);
+    else bal-=n(t.amount);
+  });
+  return r2(bal);
+}
+function refreshArchived(k){
+  var bal=khataBalance(k);
+  if(k.txns && k.txns.length && Math.abs(bal)<0.005){
+    if(!k.archived){ k.archived=true; k.archivedDate=k.txns[k.txns.length-1].date; }
+  } else { k.archived=false; k.archivedDate=null; }
+  return k;
+}
+function khataDayNet(date){
+  var o={jomaIn:0,jomaCashBack:0,jomaSent:0,bakiGiven:0,bakiRepaid:0};
+  (state.khata||[]).forEach(function(k){ (k.txns||[]).forEach(function(t){
+    if(t.date!==date) return;
+    if(t.type==="deposit") o.jomaIn+=n(t.amount);
+    else if(t.type==="cashback") o.jomaCashBack+=n(t.amount);
+    else if(t.type==="sent") o.jomaSent+=n(t.amount);
+    else if(t.type==="given") o.bakiGiven+=n(t.amount);
+    else if(t.type==="repaid") o.bakiRepaid+=n(t.amount);
+  }); });
+  Object.keys(o).forEach(function(key){o[key]=r2(o[key]);});
+  /* sent settlement: no cash movement here (company send entered in Company tab) */
+  o.netCash=r2(o.jomaIn-o.jomaCashBack-o.bakiGiven+o.bakiRepaid);
+  o.given=o.bakiGiven; o.repaid=o.bakiRepaid; o.net=o.netCash;
+  return o;
+}
+function bakiDayNet(date){ return khataDayNet(date); }
+function khataOutstanding(kind){
+  return r2((state.khata||[]).filter(function(k){return k.kind===kind && !k.archived;})
+    .reduce(function(s,k){return s+Math.max(0,khataBalance(k));},0));
+}
+function bakiBalances(){
+  return (state.khata||[]).filter(function(k){return k.kind==="baki";}).map(function(k){
+    var g=0,r=0; k.txns.forEach(function(t){ if(t.type==="given")g+=n(t.amount); else r+=n(t.amount); });
+    return {name:k.name,given:r2(g),repaid:r2(r),due:khataBalance(k)};
+  }).sort(function(a,b){return b.due-a.due;});
+}
+function khataTotals(kind,filterFn){
+  var inn=0,out=0;
+  (state.khata||[]).forEach(function(k){ if(kind && k.kind!==kind) return;
+    (k.txns||[]).forEach(function(t){ if(filterFn && !filterFn(t,k)) return;
+      if(t.type==="deposit"||t.type==="given") inn+=n(t.amount); else out+=n(t.amount); }); });
+  return {inn:r2(inn),out:r2(out),given:r2(inn),repaid:r2(out)};
+}
+function bakiTotals(filterFn){
   var g=0,r=0;
-  state.baki.forEach(function(b){ if(b.date!==date) return;
-    if(b.type==="given") g+=n(b.amount); else r+=n(b.amount); });
-  return {given:r2(g),repaid:r2(r),net:r2(r-g)};
+  (state.khata||[]).forEach(function(k){ if(k.kind!=="baki") return;
+    (k.txns||[]).forEach(function(t){ if(filterFn && !filterFn({date:t.date})) return;
+      if(t.type==="given") g+=n(t.amount); else r+=n(t.amount); }); });
+  return {given:r2(g),repaid:r2(r)};
 }
 function openingFor(date){
   var d=day(date,false);
@@ -420,23 +495,6 @@ function openingFor(date){
 function cashExpected(date){
   var d=day(date,false), net=companyDayNetCash(date), bk=bakiDayNet(date);
   return r2(openingFor(date).value + n(d.cashIn) - n(d.cashOut) + net.net + bk.net);
-}
-function bakiBalances(){
-  var map={};
-  state.baki.forEach(function(b){
-    var key=(b.name||"").trim().toLowerCase(); if(!key) return;
-    if(!map[key]) map[key]={name:b.name, given:0, repaid:0};
-    if(b.type==="given") map[key].given+=n(b.amount); else map[key].repaid+=n(b.amount);
-  });
-  return Object.keys(map).map(function(k){ var m=map[k];
-    return {name:m.name, given:r2(m.given), repaid:r2(m.repaid), due:r2(m.given-m.repaid)}; })
-    .sort(function(a,b){ return b.due-a.due; });
-}
-function bakiTotals(filterFn){
-  var g=0,r=0;
-  state.baki.forEach(function(b){ if(filterFn && !filterFn(b)) return;
-    if(b.type==="given") g+=n(b.amount); else r+=n(b.amount); });
-  return {given:r2(g), repaid:r2(r)};
 }
 function isLocked(date){ return !!day(date,false).locked; }
 function audit(action,detail){ state.audit.push({at:new Date().toISOString(),date:currentDate,action:action,detail:detail||""}); }
@@ -497,8 +555,13 @@ function renderCash(){
     line("− ম্যানেজারকে দেওয়া", fmt(-net.handed)) +
     line("− Refund/cancel ক্যাশ ফেরত", fmt(-net.refund)) +
     line("＋ কোম্পানি ফেরত দিলো (ক্যাশে)", fmt(net.reimbCash)) +
-    line("− কাস্টমার বাকি দিলাম (ক্যাশ থেকে গেল)", fmt(-bk.given)) +
-    line("＋ বাকি ফেরত পেলাম (ক্যাশে ঢুকলো)", fmt(bk.repaid)) +
+    line("＋ জমা নিলাম (ক্যাশে ঢুকলো, customer-এর টাকা)", fmt(bk.jomaIn)) +
+    line("− জমার cash ফেরত দিলাম", fmt(-bk.jomaCashBack)) +
+    (bk.jomaSent?line("জমা থেকে send হলো (ক্যাশ কাটে না, Company tab-এ হিসাব)", fmt(bk.jomaSent)):"") +
+    line("− কাস্টমার বাকি দিলাম (ক্যাশ থেকে গেল)", fmt(-bk.bakiGiven)) +
+    line("＋ বাকি ফেরত পেলাম (ক্যাশে ঢুকলো)", fmt(bk.bakiRepaid)) +
+    line("এখন জমা আছে (customer-দের টাকা হাতে)", fmt(khataOutstanding("joma"))) +
+    line("এখন বাকি পাওনা আছে", fmt(khataOutstanding("baki"))) +
     line("＋ অন্য ক্যাশ ঢুকেছে", fmt(n(d.cashIn))) +
     line("− অন্য ক্যাশ বের হয়েছে", fmt(-n(d.cashOut))) +
     (net.cardPos?line("Card POS bank-এ পাওনা (ক্যাশে না)", fmt(net.cardPos)):"") +
@@ -619,24 +682,191 @@ function renderCompanies(){
         '<option value="pos"'+(c.cardMode==="pos"?" selected":"")+'>দোকানের POS (bank-এ আসে)</option></select></div></div>';
   }).join("");
 }
-function renderBaki(){
-  document.getElementById("bakiDateLabel").textContent=currentDate;
-  var bals=bakiBalances().filter(function(b){return b.due!==0;});
-  document.getElementById("bakiBalances").innerHTML = bals.length ?
-    "<table><tr><th>নাম</th><th>মোট বাকি দিলাম</th><th>মোট ফেরত</th><th>এখনো বাকি</th></tr>"+
-    bals.map(function(b){ return "<tr><td>"+esc(b.name)+'</td><td class="num">'+fmt(b.given)+'</td><td class="num">'+fmt(b.repaid)+
-      '</td><td class="num '+(b.due>0?"warn":"pos")+'">'+fmt(b.due)+"</td></tr>"; }).join("")+"</table>"
-    : '<p class="muted">কারো কাছে বাকি নেই।</p>';
-  var today=state.baki.filter(function(b){return b.date===currentDate;});
-  var tt=bakiTotals(function(b){return b.date===currentDate;});
-  document.getElementById("bakiToday").innerHTML =
-    '<p style="margin-bottom:8px">আজ বাকি দিলাম <b class="num">'+fmt(tt.given)+'</b> · আজ ফেরত পেলাম <b class="num">'+fmt(tt.repaid)+"</b></p>"+
-    (today.length ? "<table><tr><th>নাম</th><th>ধরন</th><th>টাকা</th><th>নোট</th><th></th></tr>"+
-      today.map(function(b){ return "<tr><td>"+esc(b.name)+"</td><td>"+(b.type==="given"?"বাকি দিলাম":"ফেরত পেলাম")+
-        '</td><td class="num">'+fmt(n(b.amount))+"</td><td>"+esc(b.note||"")+
-        '</td><td><button class="btn small danger" data-bakidel="'+b.id+'">মুছুন</button></td></tr>'; }).join("")+"</table>"
-      : '<p class="muted">আজ কোনো বাকি লেনদেন নেই।</p>');
+
+var khataKind="joma", khataQuery="", khataShowArchive=false, khataForm=null; /* {mode:'new'} or {mode:'txn',id,type} */
+function khataSerialList(kind,archived){
+  return (state.khata||[]).filter(function(k){return k.kind===kind && !!k.archived===archived;})
+    .sort(function(a,b){
+      var da=(a.txns[0]&&a.txns[0].date)||a.createdDate||"", db=(b.txns[0]&&b.txns[0].date)||b.createdDate||"";
+      return da<db?-1:da>db?1:0; });
 }
+function khataMatches(k,q){
+  if(!q) return true;
+  q=q.trim().toLowerCase(); if(!q) return true;
+  if((k.name||"").toLowerCase().indexOf(q)>=0) return true;
+  if((k.category||"").toLowerCase().indexOf(q)>=0) return true;
+  var num=q.replace(/[^0-9.]/g,"");
+  if(num){
+    if(String(Math.abs(khataBalance(k))).indexOf(num)>=0) return true;
+    return k.txns.some(function(t){return String(n(t.amount)).indexOf(num)>=0;});
+  }
+  return false;
+}
+function categoryOptions(selected){
+  return (state.bakiCategories||[]).map(function(c){
+    return '<option value="'+esc(c)+'"'+(c===selected?" selected":"")+'>'+esc(c)+'</option>'; }).join("");
+}
+function renderKhataForm(){
+  var wrap=document.getElementById("khataForm");
+  if(!khataForm){ wrap.innerHTML=""; return; }
+  var locked=isLocked(currentDate);
+  if(khataForm.mode==="new"){
+    wrap.innerHTML='<div style="border-top:1px dashed var(--line);margin-top:12px;padding-top:12px">'+
+      '<h3>'+(khataKind==="joma"?"💰 নতুন জমা":"📒 নতুন বাকি")+' — '+currentDate+'</h3>'+
+      '<div class="grid c4">'+
+      '<div><label>নাম</label><input type="text" id="khNewName" placeholder="কার নামে" autocomplete="off"></div>'+
+      '<div><label>টাকা (€)</label><input type="number" step="0.01" min="0" id="khNewAmount" placeholder="0"></div>'+
+      (khataKind==="baki"
+        ? '<div><label>Category</label><select id="khNewCategory">'+categoryOptions()+'</select></div>'+
+          '<div><label>&nbsp;</label><button class="btn small" id="khCustomCatBtn">＋ Custom category</button></div>'
+        : '<div><label>কী জন্য (নোট)</label><input type="text" id="khNewNote" placeholder="যেমন rate বাড়লে পাঠাবেন"></div><div></div>')+
+      (khataKind==="baki"?'<div><label>নোট</label><input type="text" id="khNewNote" placeholder="কারণ লিখুন"></div>':"")+
+      '</div>'+
+      '<div class="toolbar" style="margin-top:12px"><button class="btn primary" id="khNewSaveBtn" '+(locked?"disabled":"")+'>✓ Save করুন</button>'+
+      '<button class="btn" id="khFormCancelBtn">বাতিল</button>'+
+      (locked?'<span class="warn">দিন বন্ধ আছে, আগে কারণ লিখে খুলুন</span>':"")+'</div>'+
+      '<p class="muted small" style="margin-top:8px">শুধু নাম লিখুন, customer-এর ডকুমেন্ট/পরিচয় নম্বর লিখবেন না।</p></div>';
+    var nm=document.getElementById("khNewName"); if(nm) nm.focus();
+  } else if(khataForm.mode==="txn"){
+    var k=(state.khata||[]).filter(function(x){return x.id===khataForm.id;})[0];
+    if(!k){ wrap.innerHTML=""; return; }
+    var types = k.kind==="joma"
+      ? [["deposit","আরো জমা রাখলো"],["sent","Send / transfer হলো"],["cashback","Cash নিয়ে গেল"]]
+      : [["given","আরো বাকি দিলাম"],["repaid","বাকি ফেরত পেলাম"]];
+    wrap.innerHTML='<div style="border-top:1px dashed var(--line);margin-top:12px;padding-top:12px">'+
+      '<h3>'+esc(k.name)+' — এখন '+(k.kind==="joma"?"জমা আছে ":"বাকি আছে ")+fmt(khataBalance(k))+' · '+currentDate+'</h3>'+
+      '<div class="grid c4">'+
+      '<div><label>কী হলো</label><select id="khTxnType">'+types.map(function(t){
+        return '<option value="'+t[0]+'"'+(t[0]===khataForm.type?" selected":"")+'>'+t[1]+'</option>'; }).join("")+'</select></div>'+
+      '<div><label>টাকা (€)</label><input type="number" step="0.01" min="0" id="khTxnAmount" placeholder="0"></div>'+
+      '<div><label>নোট / কারণ</label><input type="text" id="khTxnNote" placeholder="ছোট করে লিখুন"></div>'+
+      '<div><label>&nbsp;</label><button class="btn primary" id="khTxnSaveBtn" '+(locked?"disabled":"")+'>✓ Save করুন</button></div>'+
+      '</div>'+
+      '<div class="toolbar" style="margin-top:10px"><button class="btn" id="khFormCancelBtn">বাতিল</button>'+
+      (k.kind==="joma"?'<span class="muted small">Send হলে এখানে cash কাটবে না — send-এর হিসাব Company tab-এ বসান, double হবে না। Cash নিয়ে গেলে main cash থেকে কমবে।</span>':"")+
+      (locked?'<span class="warn">দিন বন্ধ আছে</span>':"")+'</div></div>';
+    var am=document.getElementById("khTxnAmount"); if(am) am.focus();
+  }
+  bindKhataForm();
+}
+function bindKhataForm(){
+  var cancel=document.getElementById("khFormCancelBtn");
+  if(cancel) cancel.addEventListener("click",function(){ khataForm=null; renderBaki(); });
+  var custom=document.getElementById("khCustomCatBtn");
+  if(custom) custom.addEventListener("click",function(){
+    var c=prompt("নতুন category-র নাম লিখুন:"); if(!c||!c.trim()) return;
+    c=c.trim();
+    if(state.bakiCategories.indexOf(c)<0) state.bakiCategories.push(c);
+    save(); renderBaki();
+    var sel=document.getElementById("khNewCategory"); if(sel) sel.value=c;
+    var nm=document.getElementById("khNewName"); if(nm) nm.focus();
+  });
+  var saveNew=document.getElementById("khNewSaveBtn");
+  if(saveNew) saveNew.addEventListener("click",function(){
+    if(isLocked(currentDate)){ toast("দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
+    var name=document.getElementById("khNewName").value.trim();
+    var amount=n(document.getElementById("khNewAmount").value);
+    if(!name){ toast("আগে নাম লিখুন"); return; }
+    if(amount<=0){ toast("টাকার পরিমাণ বসান"); return; }
+    var noteEl=document.getElementById("khNewNote");
+    var k={id:uid(),kind:khataKind,name:name,
+      category:khataKind==="baki"?document.getElementById("khNewCategory").value:"",
+      createdDate:currentDate,archived:false,archivedDate:null,
+      txns:[{id:uid(),date:currentDate,type:khataKind==="joma"?"deposit":"given",amount:amount,note:noteEl?noteEl.value.trim():""}]};
+    state.khata.push(k); khataForm=null; khataShowArchive=false;
+    save(); renderAll(); toast(khataKind==="joma"?"জমা যোগ হলো":"বাকি যোগ হলো");
+  });
+  var saveTxn=document.getElementById("khTxnSaveBtn");
+  if(saveTxn) saveTxn.addEventListener("click",function(){
+    if(isLocked(currentDate)){ toast("দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
+    var k=(state.khata||[]).filter(function(x){return x.id===khataForm.id;})[0]; if(!k) return;
+    var amount=n(document.getElementById("khTxnAmount").value);
+    if(amount<=0){ toast("টাকার পরিমাণ বসান"); return; }
+    var type=document.getElementById("khTxnType").value;
+    var bal=khataBalance(k);
+    if((type==="sent"||type==="cashback"||type==="repaid") && amount>bal+0.005){
+      if(!confirm("এখন আছে "+fmt(bal)+", তার চেয়ে বেশি "+fmt(amount)+" বসাচ্ছেন। নিশ্চিত?")) return;
+    }
+    k.txns.push({id:uid(),date:currentDate,type:type,amount:amount,
+      note:document.getElementById("khTxnNote").value.trim()});
+    refreshArchived(k); khataForm=null;
+    save(); renderAll();
+    toast(k.archived?"হিসাব শেষ, Archive-এ গেল":"Entry যোগ হলো, এখন "+fmt(khataBalance(k)));
+  });
+}
+function personCard(k,serial){
+  var bal=khataBalance(k), locked=isLocked(currentDate);
+  var hist=k.txns.map(function(t,i){
+    var sign=(t.type==="deposit"||t.type==="given")?"+":"−";
+    return '<div class="rowline"><span>'+(i+1)+'. '+t.date+' · '+(KHATA_TXN_LABEL[t.type]||t.type)+
+      (t.note?' · <span class="muted">'+esc(t.note)+'</span>':"")+
+      '</span><span class="num">'+sign+fmt(n(t.amount))+
+      ' <button class="btn small" data-khedit="'+k.id+'|'+t.id+'" title="Edit">✏️</button>'+
+      ' <button class="btn small danger" data-khdel="'+k.id+'|'+t.id+'" title="মুছুন">🗑️</button></span></div>';
+  }).join("");
+  var actions="";
+  if(!k.archived){
+    if(k.kind==="joma"){
+      actions='<button class="btn small primary" data-khact="'+k.id+'|deposit" '+(locked?"disabled":"")+'>＋ আরো জমা</button>'+
+        '<button class="btn small" data-khact="'+k.id+'|sent" '+(locked?"disabled":"")+'>✈️ Send হলো</button>'+
+        '<button class="btn small" data-khact="'+k.id+'|cashback" '+(locked?"disabled":"")+'>💶 Cash নিয়ে গেল</button>';
+    } else {
+      actions='<button class="btn small primary" data-khact="'+k.id+'|given" '+(locked?"disabled":"")+'>＋ আরো বাকি</button>'+
+        '<button class="btn small" data-khact="'+k.id+'|repaid" '+(locked?"disabled":"")+'>✓ ফেরত পেলাম</button>';
+    }
+  }
+  return '<div class="person"><div class="phead"><span class="pname">'+serial+'. '+esc(k.name)+
+    (k.kind==="baki"&&k.category?' <span class="chip blue">'+esc(k.category)+'</span>':"")+
+    (k.archived?' <span class="chip">🗄️ Archive · শেষ '+esc(k.archivedDate||"")+'</span>':"")+
+    '</span><span class="ptotal num '+(bal<0?"neg":"")+'">'+fmt(bal)+'</span></div>'+
+    '<p class="muted small">'+(k.kind==="joma"?"এখন জমা আছে":"এখনো বাকি আছে")+
+    ' · প্রথম entry '+esc((k.txns[0]&&k.txns[0].date)||k.createdDate||"")+
+    ' · মোট '+k.txns.length+' entry</p>'+
+    '<div style="margin-top:8px">'+hist+'</div>'+
+    '<div class="toolbar no-print" style="margin-top:10px">'+actions+
+    '<button class="btn small" data-khpersonedit="'+k.id+'">✏️ নাম'+(k.kind==="baki"?"/category":"")+' edit</button></div></div>';
+}
+function renderBaki(){
+  document.getElementById("khataTabJoma").classList.toggle("active",khataKind==="joma");
+  document.getElementById("khataTabBaki").classList.toggle("active",khataKind==="baki");
+  document.getElementById("khataArchiveBtn").textContent=khataShowArchive?"📋 চলতি হিসাব":"🗄️ Archive";
+  var jomaOut=khataOutstanding("joma"), bakiOut=khataOutstanding("baki");
+  var today=khataDayNet(currentDate);
+  document.getElementById("khataTiles").innerHTML=
+    '<div class="tile warn"><div class="t">💰 মোট জমা আছে (customer-দের টাকা)</div><div class="v num">'+fmt(jomaOut)+'</div></div>'+
+    '<div class="tile"><div class="t">📒 মোট বাকি পাওনা</div><div class="v num">'+fmt(bakiOut)+'</div></div>';
+  document.getElementById("khataHint").textContent = khataKind==="joma"
+    ? "জমা: customer টাকা রেখে যায়, পরে send বা cash ফেরত। আজ জমা নিলাম "+fmt(today.jomaIn)+" · send হলো "+fmt(today.jomaSent)+" · cash ফেরত "+fmt(today.jomaCashBack)+"।"
+    : "বাকি: আজ দিলাম "+fmt(today.bakiGiven)+" · আজ ফেরত পেলাম "+fmt(today.bakiRepaid)+"। পুরো ফেরত পেলে Archive-এ যাবে।";
+  renderKhataForm();
+  var all=khataSerialList(khataKind,khataShowArchive);
+  var list=all.filter(function(k){return khataMatches(k,khataQuery);});
+  var wrap=document.getElementById("khataList");
+  if(!list.length){
+    wrap.innerHTML='<div class="card"><p class="muted">'+
+      (khataQuery?"Search-এ কিছু মিললো না।":khataShowArchive?"Archive-এ কিছু নেই।":
+        khataKind==="joma"?"কারো জমা নেই। নতুন Entry দিয়ে শুরু করুন।":"কারো কাছে বাকি নেই। নতুন Entry দিয়ে শুরু করুন।")+
+      '</p></div>';
+    return;
+  }
+  wrap.innerHTML=list.map(function(k){ return personCard(k,all.indexOf(k)+1); }).join("");
+}
+function khataSheetHtml(kind){
+  var list=khataSerialList(kind,false);
+  var total=khataOutstanding(kind);
+  var title=kind==="joma"?"জমার খাতা — এখন কার কত জমা আছে":"বাকির খাতা — এখন কার কাছে কত বাকি আছে";
+  return '<h2>🏪 IBA5 · '+title+'</h2><p class="muted">তারিখ: '+todayStr()+' · মোট: <b>'+fmt(total)+'</b> · '+list.length+' জন</p>'+
+    (list.length?'<table><tr><th>#</th><th>নাম</th>'+(kind==="baki"?'<th>Category</th>':"")+
+      '<th>প্রথম entry</th><th>শেষ entry</th><th>History</th><th>এখন আছে</th></tr>'+
+      list.map(function(k,i){
+        var hist=k.txns.map(function(t){return t.date+" "+(KHATA_TXN_LABEL[t.type]||t.type)+" "+fmt(n(t.amount))+(t.note?" ("+t.note+")":"");}).join("<br>");
+        return '<tr><td>'+(i+1)+'</td><td>'+esc(k.name)+'</td>'+(kind==="baki"?'<td>'+esc(k.category||"")+'</td>':"")+
+          '<td>'+esc((k.txns[0]&&k.txns[0].date)||"")+'</td><td>'+esc((k.txns[k.txns.length-1]&&k.txns[k.txns.length-1].date)||"")+
+          '</td><td style="text-align:left;font-size:13px">'+hist+'</td><td class="num"><b>'+fmt(khataBalance(k))+'</b></td></tr>';
+      }).join("")+'</table>'
+      :'<p>কারো হিসাব নেই।</p>');
+}
+
 function monthOf(date){ return date.slice(0,7); }
 
 function renderReport(){
@@ -648,7 +878,9 @@ function renderReport(){
     line("সকালের ক্যাশ",fmt(openingFor(currentDate).value))+
     line("কোম্পানি cash send gross",fmt(net.send))+line("কোম্পানি payout",fmt(-net.payout))+
     line("ম্যানেজারকে দেওয়া",fmt(-net.handed))+line("Refund ফেরত",fmt(-net.refund))+
-    line("বাকি দিলাম / ফেরত পেলাম",fmt(-bk.given)+" / "+fmt(bk.repaid))+
+    line("জমা নিলাম / cash ফেরত / send হলো",fmt(bk.jomaIn)+" / "+fmt(-bk.jomaCashBack)+" / "+fmt(bk.jomaSent))+
+    line("বাকি দিলাম / ফেরত পেলাম",fmt(-bk.bakiGiven)+" / "+fmt(bk.bakiRepaid))+
+    line("এখন মোট জমা আছে / মোট বাকি পাওনা",fmt(khataOutstanding("joma"))+" / "+fmt(khataOutstanding("baki")))+
     line("অন্য ঢুকেছে / বের হয়েছে",fmt(n(d.cashIn))+" / "+fmt(-n(d.cashOut)))+
     line("রাতে ক্যাশ থাকার কথা",fmt(exp))+
     line("রাতে গুনে পাওয়া",(d.countedCash===null||d.countedCash===undefined||d.countedCash==="")?"—":fmt(n(d.countedCash)))+"</div>";
@@ -675,7 +907,10 @@ function renderReport(){
     '<div style="overflow-x:auto"><table><tr><th>কোম্পানি</th><th>Send gross</th><th>Card gross</th><th>Payout</th><th>ম্যানেজারকে</th><th>জমা confirm</th><th>কমিশন</th><th>বাকি রইলো*</th><th>বেশি জমা*</th><th>বাকি লিমিট*</th></tr>'+
     rows+"</table></div>"+
     '<p class="muted small">* আজকের তারিখ ('+currentDate+") পর্যন্ত হিসাব, আগের মাসের বকেয়া/বেশি জমা থাকলে সেটাও ধরা আছে।</p>"+
-    line("মাসে বাকি দিলাম",fmt(bm.given))+line("মাসে বাকি ফেরত পেলাম",fmt(bm.repaid))+"</div>";
+    line("মাসে জমা নিলাম",fmt(khataTotals("joma",function(t){return monthOf(t.date)===m && t.type==="deposit";}).inn))+
+    line("মাসে জমা send/cash ফেরত",fmt(khataTotals("joma",function(t){return monthOf(t.date)===m && t.type!=="deposit";}).out))+
+    line("মাসে বাকি দিলাম",fmt(bm.given))+line("মাসে বাকি ফেরত পেলাম",fmt(bm.repaid))+
+    line("এখন মোট জমা আছে / মোট বাকি পাওনা",fmt(khataOutstanding("joma"))+" / "+fmt(khataOutstanding("baki")))+"</div>";
   var days=Object.keys(state.days).filter(function(ds){return monthOf(ds)===m;}).sort();
   if(days.length){
     html+='<div class="card"><h2>দিন অনুযায়ী — '+m+'</h2><div style="overflow-x:auto"><table>'+
@@ -807,23 +1042,67 @@ document.getElementById("companySettings").addEventListener("input",function(e){
 document.getElementById("addCompanyBtn").addEventListener("click",function(){
   state.companies.push({id:uid(),name:"নতুন কোম্পানি",limit:0,commissionMode:"separate",cardMode:"company",limitHistory:[]}); save(); renderAll(); toast("নতুন কোম্পানি যোগ হলো, নাম আর লিমিট বসান");
 });
-document.getElementById("bakiAddBtn").addEventListener("click",function(){
-  if(isLocked(currentDate)){ toast("দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
-  var name=document.getElementById("bakiName").value.trim();
-  var amount=n(document.getElementById("bakiAmount").value);
-  if(!name){ toast("আগে নাম লিখুন"); return; }
-  if(amount<=0){ toast("টাকার পরিমাণ বসান"); return; }
-  state.baki.push({id:uid(),date:currentDate,name:name,
-    type:document.getElementById("bakiType").value,amount:amount,
-    note:document.getElementById("bakiNote").value.trim()});
-  document.getElementById("bakiAmount").value=""; document.getElementById("bakiNote").value="";
-  save(); renderAll(); toast("বাকি হিসাব যোগ হলো");
+
+document.getElementById("khataTabJoma").addEventListener("click",function(){ khataKind="joma"; khataForm=null; renderBaki(); });
+document.getElementById("khataTabBaki").addEventListener("click",function(){ khataKind="baki"; khataForm=null; renderBaki(); });
+document.getElementById("khataSearch").addEventListener("input",function(e){
+  khataQuery=e.target.value; renderBaki();
+  var el=document.getElementById("khataSearch");
+  if(document.activeElement!==el){ el.focus(); }
 });
-document.getElementById("bakiToday").addEventListener("click",function(e){
-  var id=e.target.getAttribute("data-bakidel"); if(!id) return;
-  if(isLocked(currentDate)){ toast("দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
-  if(!confirm("এই বাকি লেনদেনটা মুছে ফেলবেন?")) return;
-  state.baki=state.baki.filter(function(b){return b.id!==id;}); save(); renderAll();
+document.getElementById("khataNewBtn").addEventListener("click",function(){
+  khataShowArchive=false; khataForm={mode:"new"}; renderBaki();
+});
+document.getElementById("khataArchiveBtn").addEventListener("click",function(){
+  khataShowArchive=!khataShowArchive; khataForm=null; renderBaki();
+});
+document.getElementById("khataPdfBtn").addEventListener("click",function(){
+  document.getElementById("khataPrint").innerHTML=khataSheetHtml(khataKind);
+  document.body.classList.add("printing-khata");
+  window.print();
+  setTimeout(function(){ document.body.classList.remove("printing-khata"); },300);
+});
+document.getElementById("khataList").addEventListener("click",function(e){
+  var act=e.target.closest("[data-khact]"), del=e.target.closest("[data-khdel]"),
+      ed=e.target.closest("[data-khedit]"), ped=e.target.closest("[data-khpersonedit]");
+  function find(id){ return (state.khata||[]).filter(function(x){return x.id===id;})[0]; }
+  if(act){
+    var parts=act.getAttribute("data-khact").split("|");
+    khataForm={mode:"txn",id:parts[0],type:parts[1]}; renderBaki();
+    document.getElementById("khataForm").scrollIntoView({behavior:"smooth",block:"center"});
+    return;
+  }
+  if(ped){
+    var k=find(ped.getAttribute("data-khpersonedit")); if(!k) return;
+    var name=prompt("নাম edit করুন:",k.name); if(name===null) return;
+    if(name.trim()) k.name=name.trim();
+    if(k.kind==="baki"){
+      var cat=prompt("Category লিখুন ("+state.bakiCategories.join(", ")+"):",k.category||"Others");
+      if(cat!==null && cat.trim()){
+        k.category=cat.trim();
+        if(state.bakiCategories.indexOf(k.category)<0) state.bakiCategories.push(k.category);
+      }
+    }
+    save(); renderAll(); toast("Edit সেভ হলো"); return;
+  }
+  if(ed||del){
+    var p=(ed||del).getAttribute(ed?"data-khedit":"data-khdel").split("|");
+    var person=find(p[0]); if(!person) return;
+    var txn=person.txns.filter(function(t){return t.id===p[1];})[0]; if(!txn) return;
+    if(isLocked(txn.date)){ toast(txn.date+" দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
+    if(del){
+      if(!confirm("এই entry মুছে ফেলবেন? "+txn.date+" "+(KHATA_TXN_LABEL[txn.type]||txn.type)+" "+fmt(n(txn.amount)))) return;
+      person.txns=person.txns.filter(function(t){return t.id!==txn.id;});
+      if(!person.txns.length) state.khata=state.khata.filter(function(x){return x.id!==person.id;});
+      else refreshArchived(person);
+      save(); renderAll(); toast("Entry মুছে গেল"); return;
+    }
+    var amt=prompt("টাকার পরিমাণ edit করুন (€):",n(txn.amount)); if(amt===null) return;
+    if(n(amt)<=0){ toast("টাকার পরিমাণ ঠিক বসান"); return; }
+    var note=prompt("নোট edit করুন:",txn.note||""); if(note===null) return;
+    txn.amount=n(amt); txn.note=note.trim(); refreshArchived(person);
+    save(); renderAll(); toast("Entry edit সেভ হলো"); return;
+  }
 });
 /* backup */
 function downloadBackup(){
@@ -840,7 +1119,7 @@ document.getElementById("importFile").addEventListener("change",function(e){
   var reader=new FileReader();
   reader.onload=function(){
     try{ var s=JSON.parse(reader.result);
-      if(!s||!Array.isArray(s.companies)||typeof s.days!=="object"||!Array.isArray(s.baki)) throw new Error("bad");
+      if(!s||!Array.isArray(s.companies)||typeof s.days!=="object"||(!Array.isArray(s.baki)&&!Array.isArray(s.khata))) throw new Error("bad");
       if(!confirm("Backup ফেরত আনলে এখনকার হিসাব বদলে যাবে। নিশ্চিত?")) return;
       state=migrate(s); save(); renderAll(); toast("Backup ফেরত আনা হলো");
     }catch(err){ toast("এই ফাইলটা ঠিক Backup না"); }
@@ -894,7 +1173,7 @@ window.SDH={getState:function(){return state;},
   setState:function(s){state=s; try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){} renderAll();},
   freshState:freshState, hashPin:hashPin, downloadBackup:downloadBackup,
   companyPos:companyPos,openingPos:openingPos,companyDayNetCash:companyDayNetCash,bakiDayNet:bakiDayNet,sendGross:sendGross,cardGross:cardGross,migrate:migrate,
-  cashExpected:cashExpected,bakiBalances:bakiBalances,
+  cashExpected:cashExpected,bakiBalances:bakiBalances,khataBalance:khataBalance,khataDayNet:khataDayNet,khataOutstanding:khataOutstanding,khataSheetHtml:khataSheetHtml,refreshArchived:refreshArchived,
   setDate:function(d){currentDate=d;renderAll();},renderAll:renderAll,
   setPart:function(p){currentPart=p;renderAll();}};
 </script>
@@ -915,7 +1194,7 @@ function meta(){ try{return JSON.parse(localStorage.getItem(META_KEY))||{};}catc
 function setMeta(m){ try{localStorage.setItem(META_KEY,JSON.stringify(m));}catch(e){} }
 function hashStr(s){ let h1=0x811c9dc5,h2=5381; for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1^=c;h1=Math.imul(h1,0x01000193);h2=((h2<<5)+h2+c)|0;} return (h1>>>0).toString(16)+"-"+(h2>>>0).toString(16)+"-"+s.length; }
 function localHash(){ return hashStr(JSON.stringify(window.SDH.getState())); }
-function isEmptyState(st){ return !st || (Object.keys(st.days||{}).length===0 && (st.baki||[]).length===0 && (st.companies||[]).every(c=>!c.limit)); }
+function isEmptyState(st){ return !st || (Object.keys(st.days||{}).length===0 && (st.baki||[]).length===0 && (st.khata||[]).length===0 && (st.companies||[]).every(c=>!c.limit)); }
 function setStatus(t){ statusText=t; renderStatus(); }
 function renderStatus(){
   const el=document.getElementById("syncStatus"); if(el) el.textContent=statusText;
