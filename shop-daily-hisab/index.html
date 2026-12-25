@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Shop Daily Hisab — দোকানের দৈনিক হিসাব</title>
+<title>IBA5 — Shop Daily Hisab</title>
 <meta name="theme-color" content="#0f5132">
 <style>
 :root{
@@ -115,7 +115,7 @@ tr:last-child td{border-bottom:0}
 <div class="lockwrap" id="lockWrap">
   <div class="lockcard">
     <div style="font-size:38px">🔒</div>
-    <h2>Shop Daily Hisab</h2>
+    <h2>IBA5</h2>
     <p class="muted small">PIN দিয়ে খুলুন</p>
     <input type="password" id="pinInput" inputmode="numeric" autocomplete="off" placeholder="••••">
     <button class="btn primary" id="pinUnlockBtn">খুলুন</button>
@@ -125,7 +125,7 @@ tr:last-child td{border-bottom:0}
 
 <div class="layout">
   <aside class="sidebar">
-    <div class="brand">🏪 Shop Daily Hisab<small>দোকানের দৈনিক হিসাব</small></div>
+    <div class="brand">🏪 IBA5<small>Shop Daily Hisab · দোকানের দৈনিক হিসাব</small></div>
     <button class="navbtn" data-part="cash">💶 ১ · ক্যাশ হিসাব</button>
     <button class="navbtn" data-part="company">🏢 ২ · কোম্পানি ক্রেডিট</button>
     <button class="navbtn" data-part="baki">📒 ৩ · কাস্টমার বাকি</button>
@@ -596,7 +596,7 @@ document.getElementById("bakiToday").addEventListener("click",function(e){
 document.getElementById("exportBtn").addEventListener("click",function(){
   var blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
   var a=document.createElement("a"); a.href=URL.createObjectURL(blob);
-  a.download="shop-daily-hisab-backup-"+todayStr()+".json"; document.body.appendChild(a); a.click();
+  a.download="iba5-shop-daily-hisab-backup-"+todayStr()+".json"; document.body.appendChild(a); a.click();
   setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },400);
   toast("Backup ডাউনলোড হলো");
 });
