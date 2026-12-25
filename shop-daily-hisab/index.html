@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Shop Daily Hisab — দোকানের দৈনিক হিসাব</title>
+<meta name="theme-color" content="#0f5132">
+<style>
+:root{
+  --bg:#f4f6f4; --card:#ffffff; --ink:#17211a; --muted:#66736a; --line:#dde5de;
+  --green:#0f5132; --green2:#198754; --soft:#e7f3ec; --amber:#b45309; --amberbg:#fdf3e3;
+  --red:#b42318; --redbg:#fdecea; --blue:#175cd3; --radius:14px;
+  --shadow:0 1px 3px rgba(16,40,24,.08),0 4px 14px rgba(16,40,24,.05);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:"Hind Siliguri","Noto Sans Bengali",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.45}
+button,input,select,textarea{font:inherit}
+input[type=number],input[type=text],input[type=date],input[type=month],input[type=password],select,textarea{
+  width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);min-height:42px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--green2);outline-offset:1px;border-color:transparent}
+label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px;font-weight:600}
+.btn{display:inline-flex;align-items:center;gap:6px;justify-content:center;padding:9px 14px;border-radius:10px;border:1px solid var(--line);
+  background:#fff;color:var(--ink);cursor:pointer;font-weight:600;min-height:42px}
+.btn:hover{background:var(--soft)}
+.btn.primary{background:var(--green);color:#fff;border-color:var(--green)}
+.btn.primary:hover{background:var(--green2)}
+.btn.small{padding:5px 10px;min-height:34px;font-size:14px}
+.btn.danger{color:var(--red)}
+.btn:disabled{opacity:.5;cursor:default}
+.layout{display:flex;min-height:100vh}
+/* sidebar (PC) */
+.sidebar{width:250px;flex:0 0 250px;background:linear-gradient(180deg,#0c3d26,#0f5132);color:#eaf5ee;padding:20px 14px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh}
+.brand{font-size:21px;font-weight:800;line-height:1.25;padding:4px 8px 2px}
+.brand small{display:block;font-size:13px;font-weight:500;color:#b9d8c4;margin-top:2px}
+.navbtn{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px;border:0;border-radius:12px;background:transparent;color:#dcefe2;cursor:pointer;font-weight:600;font-size:16px}
+.navbtn:hover{background:rgba(255,255,255,.10)}
+.navbtn.active{background:#fff;color:var(--green)}
+.sidefoot{margin-top:auto;font-size:12.5px;color:#b9d8c4;padding:8px;line-height:1.5}
+.main{flex:1;min-width:0;padding:20px 22px 90px;max-width:1180px;margin:0 auto;width:100%}
+.topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.topbar h1{font-size:24px}
+.datebox{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.datebox input[type=date]{width:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:16px}
+.card h2{font-size:18px;margin-bottom:10px}
+.card h3{font-size:16px;margin-bottom:8px}
+.grid{display:grid;gap:12px}
+.grid.c2{grid-template-columns:repeat(2,1fr)}
+.grid.c3{grid-template-columns:repeat(3,1fr)}
+.grid.c4{grid-template-columns:repeat(4,1fr)}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px}
+.tile .t{font-size:13px;color:var(--muted);font-weight:600}
+.tile .v{font-size:23px;font-weight:800;margin-top:2px}
+.tile.warn .v{color:var(--amber)} .tile.bad .v{color:var(--red)} .tile.good .v{color:var(--green2)}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle}
+th:first-child,td:first-child{text-align:left}
+th{font-size:13px;color:var(--muted);font-weight:700;background:#fafcfa}
+tr:last-child td{border-bottom:0}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.muted{color:var(--muted)} .small{font-size:13px}
+.pos{color:var(--green2);font-weight:700}.neg{color:var(--red);font-weight:700}.warn{color:var(--amber);font-weight:700}
+.chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12.5px;font-weight:700;background:var(--soft);color:var(--green)}
+.chip.amber{background:var(--amberbg);color:var(--amber)} .chip.red{background:var(--redbg);color:var(--red)} .chip.blue{background:#e8f0fe;color:var(--blue)}
+.flag{border-radius:12px;padding:12px 14px;font-weight:700;margin-top:12px}
+.flag.ok{background:var(--soft);color:var(--green)} .flag.short{background:var(--redbg);color:var(--red)} .flag.over{background:var(--amberbg);color:var(--amber)}
+.company{border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:14px;background:#fff}
+.company .chead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.company .cname{font-size:18px;font-weight:800}
+.cstats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.stat{background:#fafcfa;border:1px solid var(--line);border-radius:10px;padding:7px 11px;font-size:14px}
+.stat b{font-size:16px}
+.rowline{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.rowline:last-child{border-bottom:0}
+.rowline.total{font-weight:800;font-size:17px;border-top:2px solid var(--line)}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.spacer{flex:1}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%) translateY(20px);background:#17211a;color:#fff;padding:10px 18px;border-radius:999px;
+  font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:92vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.bottomnav{display:none}
+.lockwrap{position:fixed;inset:0;background:linear-gradient(160deg,#0c3d26,#14532d);display:none;align-items:center;justify-content:center;z-index:100;padding:18px}
+.lockwrap.show{display:flex}
+.lockcard{background:#fff;border-radius:18px;padding:26px 22px;width:100%;max-width:340px;text-align:center;box-shadow:var(--shadow)}
+.lockcard h2{margin-bottom:6px}
+.lockcard input{text-align:center;font-size:20px;letter-spacing:4px;margin:14px 0}
+.lockcard .btn{width:100%}
+.hidden{display:none!important}
+@media (max-width:820px){
+  .sidebar{display:none}
+  .main{padding:14px 12px 96px}
+  .tiles{grid-template-columns:repeat(2,1fr)}
+  .grid.c2,.grid.c3,.grid.c4{grid-template-columns:repeat(2,1fr)}
+  .topbar h1{font-size:20px}
+  .bottomnav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);z-index:50;padding-bottom:env(safe-area-inset-bottom)}
+  .bottomnav button{border:0;background:none;padding:9px 2px 8px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer}
+  .bottomnav button .ic{display:block;font-size:19px;line-height:1.15}
+  .bottomnav button.active{color:var(--green)}
+  th,td{padding:7px 5px;font-size:14px}
+}
+@media (max-width:460px){.grid.c2,.grid.c3,.grid.c4{grid-template-columns:1fr 1fr}.tile .v{font-size:19px}}
+@media print{
+  .sidebar,.bottomnav,.topbar .datebox,.no-print,.toast{display:none!important}
+  body{background:#fff}.main{padding:0;max-width:none}
+  .card,.tile{box-shadow:none}
+  section.part{display:none!important}
+  section.part#printable{display:block!important}
+}
+</style>
+</head>
+<body>
+
+<div class="lockwrap" id="lockWrap">
+  <div class="lockcard">
+    <div style="font-size:38px">🔒</div>
+    <h2>Shop Daily Hisab</h2>
+    <p class="muted small">PIN দিয়ে খুলুন</p>
+    <input type="password" id="pinInput" inputmode="numeric" autocomplete="off" placeholder="••••">
+    <button class="btn primary" id="pinUnlockBtn">খুলুন</button>
+    <p class="small neg hidden" id="pinError" style="margin-top:10px">PIN ভুল হয়েছে, আবার চেষ্টা করুন</p>
+  </div>
+</div>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">🏪 Shop Daily Hisab<small>দোকানের দৈনিক হিসাব</small></div>
+    <button class="navbtn" data-part="cash">💶 ১ · ক্যাশ হিসাব</button>
+    <button class="navbtn" data-part="company">🏢 ২ · কোম্পানি ক্রেডিট</button>
+    <button class="navbtn" data-part="baki">📒 ৩ · কাস্টমার বাকি</button>
+    <button class="navbtn" data-part="report">📊 ৪ · দিন / মাসের রিপোর্ট</button>
+    <div class="sidefoot">ডেটা এই PC-র ব্রাউজারেই থাকে, কোথাও পাঠানো হয় না। মাঝে মাঝে Backup ডাউনলোড করে রাখুন।</div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <h1 id="partTitle">ক্যাশ হিসাব</h1>
+      <div class="datebox">
+        <button class="btn small" id="prevDayBtn" title="আগের দিন">◀</button>
+        <input type="date" id="dateInput">
+        <button class="btn small" id="nextDayBtn" title="পরের দিন">▶</button>
+        <button class="btn small" id="todayBtn">আজ</button>
+      </div>
+    </div>
+
+    <div class="tiles" id="summaryTiles"></div>
+
+    <!-- 1 CASH -->
+    <section class="part" id="part-cash">
+      <div class="card">
+        <h2>💶 আজকের ক্যাশ</h2>
+        <div class="grid c2">
+          <div><label>সকালের ক্যাশ (আগের দিনের ক্লোজিং থেকে আসে, বদলানো যাবে)</label>
+            <input type="number" step="0.01" min="0" id="openingCash" placeholder="0"></div>
+          <div><label>রাতে গুনে পাওয়া ক্যাশ</label>
+            <input type="number" step="0.01" min="0" id="countedCash" placeholder="গুনে বসান"></div>
+          <div><label>অন্য ক্যাশ ঢুকেছে (+)</label>
+            <input type="number" step="0.01" min="0" id="cashIn" placeholder="0"></div>
+          <div><label>অন্য ক্যাশ বের হয়েছে (−) যেমন খরচ</label>
+            <input type="number" step="0.01" min="0" id="cashOut" placeholder="0"></div>
+        </div>
+        <div style="margin-top:14px" id="cashLines"></div>
+        <div id="cashFlag"></div>
+        <div style="margin-top:12px"><label>নোট (ঐচ্ছিক)</label>
+          <input type="text" id="dayNote" placeholder="আজকের কোনো নোট থাকলে লিখুন"></div>
+      </div>
+      <p class="muted small">কোম্পানির cash send, payout আর ম্যানেজারকে দেওয়া টাকা “কোম্পানি ক্রেডিট” অংশ থেকে নিজে নিজে এই হিসাবে যোগ হয়। Card payment ক্যাশে ঢোকে না। ফোন/অ্যাক্সেসরিজের হিসাব দোকানের software-এই থাকে, এখানে নেই।</p>
+    </section>
+
+    <!-- 2 COMPANY -->
+    <section class="part hidden" id="part-company">
+      <div id="companyList"></div>
+      <div class="card">
+        <h2>⚙️ কোম্পানি / লিমিট সেটিং</h2>
+        <p class="muted small" style="margin-bottom:10px">নাম আর লিমিট বদলানো যাবে। লিমিট নিজে বসান, শুরুতে ০ থাকে।</p>
+        <div id="companySettings"></div>
+        <button class="btn" id="addCompanyBtn" style="margin-top:10px">＋ নতুন কোম্পানি</button>
+      </div>
+    </section>
+
+    <!-- 3 BAKI -->
+    <section class="part hidden" id="part-baki">
+      <div class="card">
+        <h2>📒 নতুন বাকি / ফেরত</h2>
+        <div class="grid c4">
+          <div><label>নাম</label><input type="text" id="bakiName" placeholder="কার নামে"></div>
+          <div><label>ধরন</label>
+            <select id="bakiType"><option value="given">বাকি দিলাম</option><option value="repaid">ফেরত পেলাম</option></select></div>
+          <div><label>টাকা (€)</label><input type="number" step="0.01" min="0" id="bakiAmount" placeholder="0"></div>
+          <div><label>নোট (ঐচ্ছিক)</label><input type="text" id="bakiNote" placeholder=""></div>
+        </div>
+        <button class="btn primary" id="bakiAddBtn" style="margin-top:12px">＋ যোগ করুন (<span id="bakiDateLabel"></span>)</button>
+        <p class="muted small" style="margin-top:8px">উপরের তারিখ বদলে আগের দিনের বাকিও বসানো যাবে। কাস্টমারের ডকুমেন্ট/পরিচয় নম্বর এখানে লিখবেন না, শুধু নাম।</p>
+      </div>
+      <div class="card">
+        <h2>কার কাছে কত বাকি আছে</h2>
+        <div id="bakiBalances"></div>
+      </div>
+      <div class="card">
+        <h2>আজকের বাকি লেনদেন</h2>
+        <div id="bakiToday"></div>
+      </div>
+    </section>
+
+    <!-- 4 REPORT -->
+    <section class="part hidden" id="part-report">
+      <div class="card no-print">
+        <div class="toolbar">
+          <div><label>মাস বাছুন</label><input type="month" id="monthInput"></div>
+          <div class="spacer"></div>
+          <button class="btn" id="printBtn">🖨️ Print / PDF</button>
+        </div>
+      </div>
+      <div id="reportBody"></div>
+    </section>
+
+    <!-- tools -->
+    <div class="card no-print" style="margin-top:18px">
+      <h2>🛠️ Backup ও PIN</h2>
+      <div class="toolbar">
+        <button class="btn" id="exportBtn">⬇️ Backup ডাউনলোড (JSON)</button>
+        <label class="btn" for="importFile" style="margin:0">⬆️ Backup ফেরত আনা</label>
+        <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+        <span class="spacer"></span>
+        <button class="btn" id="pinSetBtn">🔐 PIN সেট / বদল</button>
+        <button class="btn hidden" id="lockNowBtn">🔒 এখন লক করুন</button>
+      </div>
+      <p class="muted small" style="margin-top:10px">সব হিসাব এই ব্রাউজারেই (localStorage) থাকে। PC বদলালে বা ব্রাউজার পরিষ্কার হলে হিসাব হারাতে পারে, তাই মাঝে মাঝে Backup ডাউনলোড করে নিজের কাছে রাখুন। PIN দিলে অ্যাপ খুলতে PIN লাগবে (শেয়ার করা PC-র জন্য ভালো)।</p>
+    </div>
+  </main>
+</div>
+
+<nav class="bottomnav">
+  <button data-part="cash"><span class="ic">💶</span>ক্যাশ</button>
+  <button data-part="company"><span class="ic">🏢</span>কোম্পানি</button>
+  <button data-part="baki"><span class="ic">📒</span>বাকি</button>
+  <button data-part="report"><span class="ic">📊</span>রিপোর্ট</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* Shop Daily Hisab — data stays in this browser (localStorage). No server, no tracking. */
+var LS_KEY = "shopDailyHisab.v1";
+var DEFAULT_COMPANIES = ["Western Union","Ria","MoneyGram","National Exchange","iTransfer","Monty","Mondial Money","Money Pagamenti"];
+var PART_TITLES = {cash:"১ · ক্যাশ হিসাব", company:"২ · কোম্পানি ক্রেডিট", baki:"৩ · কাস্টমার বাকি", report:"৪ · দিন / মাসের রিপোর্ট"};
+
+function uid(){ return "id" + Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function todayStr(){ var d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function shiftDate(s,days){ var p=s.split("-"); var d=new Date(+p[0],+p[1]-1,+p[2]+days);
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function n(v){ var x=parseFloat(v); return isFinite(x)?x:0; }
+function r2(x){ return Math.round(x*100)/100; }
+function fmt(x){ var v=r2(x); var s=Math.abs(v).toLocaleString("en-IE",{minimumFractionDigits:2,maximumFractionDigits:2});
+  return (v<0?"−€":"€")+s; }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+
+function freshState(){
+  return { v:1,
+    companies: DEFAULT_COMPANIES.map(function(name){ return {id:uid(), name:name, limit:0}; }),
+    days:{}, baki:[], pinHash:null };
+}
+function loadState(){
+  try{ var raw=localStorage.getItem(LS_KEY); if(!raw) return freshState();
+    var s=JSON.parse(raw);
+    if(!s || !Array.isArray(s.companies) || typeof s.days!=="object" || !Array.isArray(s.baki)) return freshState();
+    return s;
+  }catch(e){ return freshState(); }
+}
+var state = loadState();
+var currentDate = todayStr();
+var currentPart = "cash";
+function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){ toast("সেভ হয়নি! Backup ডাউনলোড করে রাখুন"); } }
+
+function emptyEntry(){ return {cashSend:0,cardSend:0,payout:0,handed:0,confirmed:0,commission:0}; }
+function day(date, create){
+  var d = state.days[date];
+  if(!d){ d = {openingCash:null,cashIn:0,cashOut:0,countedCash:null,note:"",entries:{}};
+    if(create) state.days[date]=d; }
+  if(!d.entries) d.entries={};
+  return d;
+}
+function entry(date, companyId, create){
+  var d=day(date,create); var e=d.entries[companyId];
+  if(!e){ e=emptyEntry(); if(create) d.entries[companyId]=e; }
+  return e;
+}
+/* cumulative company figures up to and including `date` (or strictly before when before=true) */
+function companyCum(companyId, date, before){
+  var t={cashSend:0,cardSend:0,payout:0,handed:0,confirmed:0,commission:0};
+  Object.keys(state.days).forEach(function(ds){
+    if(before ? ds>=date : ds>date) return;
+    var e=(state.days[ds].entries||{})[companyId]; if(!e) return;
+    Object.keys(t).forEach(function(k){ t[k]+=n(e[k]); });
+  });
+  Object.keys(t).forEach(function(k){ t[k]=r2(t[k]); });
+  return t;
+}
+/* derived per-company position at end of `date` */
+function companyPos(company, date){
+  var cum=companyCum(company.id,date,false);
+  var owedTotal=r2(cum.cashSend-cum.payout-cum.confirmed);      /* not yet restored to limit */
+  var toHand=r2(cum.cashSend-cum.payout-cum.handed);             /* still in shop cash, to give manager */
+  var awaiting=r2(cum.handed-cum.confirmed);                     /* with manager, deposit not confirmed */
+  var limitLeft=r2(n(company.limit)-owedTotal);                  /* card sends net out: auto-credit */
+  return {cum:cum, owedTotal:owedTotal, toHand:toHand, awaiting:awaiting, limitLeft:limitLeft};
+}
+function companyDayNetCash(date){ /* cash effect of all companies that day */
+  var d=day(date,false), send=0,pay=0,handed=0;
+  state.companies.forEach(function(c){ var e=d.entries[c.id]; if(!e) return;
+    send+=n(e.cashSend); pay+=n(e.payout); handed+=n(e.handed); });
+  return {send:r2(send),payout:r2(pay),handed:r2(handed),net:r2(send-pay-handed)};
+}
+function openingFor(date){
+  var d=day(date,false);
+  if(d.openingCash!==null && d.openingCash!==undefined && d.openingCash!=="") return {value:n(d.openingCash),auto:false};
+  var prev=Object.keys(state.days).filter(function(ds){return ds<date;}).sort().pop();
+  if(!prev) return {value:0,auto:true};
+  var pd=day(prev,false);
+  if(pd.countedCash!==null && pd.countedCash!==undefined && pd.countedCash!=="") return {value:n(pd.countedCash),auto:true};
+  return {value:cashExpected(prev),auto:true};
+}
+function cashExpected(date){
+  var d=day(date,false), net=companyDayNetCash(date);
+  return r2(openingFor(date).value + n(d.cashIn) - n(d.cashOut) + net.net);
+}
+function bakiBalances(){
+  var map={};
+  state.baki.forEach(function(b){
+    var key=(b.name||"").trim().toLowerCase(); if(!key) return;
+    if(!map[key]) map[key]={name:b.name, given:0, repaid:0};
+    if(b.type==="given") map[key].given+=n(b.amount); else map[key].repaid+=n(b.amount);
+  });
+  return Object.keys(map).map(function(k){ var m=map[k];
+    return {name:m.name, given:r2(m.given), repaid:r2(m.repaid), due:r2(m.given-m.repaid)}; })
+    .sort(function(a,b){ return b.due-a.due; });
+}
+function bakiTotals(filterFn){
+  var g=0,r=0;
+  state.baki.forEach(function(b){ if(filterFn && !filterFn(b)) return;
+    if(b.type==="given") g+=n(b.amount); else r+=n(b.amount); });
+  return {given:r2(g), repaid:r2(r)};
+}
+
+var toastTimer=null;
+function toast(msg){ var t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.classList.remove("show");},2200); }
+
+/* ---------- rendering ---------- */
+function renderTiles(){
+  var net=companyDayNetCash(currentDate);
+  var owed=0, awaiting=0;
+  state.companies.forEach(function(c){ var p=companyPos(c,currentDate); owed+=Math.max(0,p.toHand); awaiting+=Math.max(0,p.awaiting); });
+  var due=bakiBalances().reduce(function(s,b){return s+Math.max(0,b.due);},0);
+  var exp=cashExpected(currentDate);
+  document.getElementById("summaryTiles").innerHTML =
+    tile("আজ ক্যাশে নেট (কোম্পানি)", fmt(net.net), net.net<0?"bad":"good") +
+    tile("রাতে ক্যাশ থাকার কথা", fmt(exp), "") +
+    tile("ম্যানেজারকে দেওয়ার বাকি", fmt(owed), owed>0?"warn":"good") +
+    tile("কাস্টমার বাকি পাওনা", fmt(due), due>0?"warn":"good");
+  function tile(t,v,cls){ return '<div class="tile '+cls+'"><div class="t">'+t+'</div><div class="v num">'+v+'</div></div>'; }
+}
+function renderCash(){
+  var d=day(currentDate,false), open=openingFor(currentDate), net=companyDayNetCash(currentDate);
+  setVal("openingCash", d.openingCash===null||d.openingCash===undefined?"":d.openingCash, open.value);
+  setVal("countedCash", d.countedCash===null||d.countedCash===undefined?"":d.countedCash);
+  setVal("cashIn", d.cashIn||""); setVal("cashOut", d.cashOut||"");
+  var note=document.getElementById("dayNote"); if(document.activeElement!==note) note.value=d.note||"";
+  var exp=cashExpected(currentDate);
+  document.getElementById("cashLines").innerHTML =
+    line("সকালের ক্যাশ"+(open.auto?' <span class="chip blue">আগের দিন থেকে</span>':""), fmt(open.value)) +
+    line("＋ কোম্পানি cash send", fmt(net.send)) +
+    line("− কোম্পানি payout", fmt(-net.payout)) +
+    line("− ম্যানেজারকে দেওয়া", fmt(-net.handed)) +
+    line("＋ অন্য ক্যাশ ঢুকেছে", fmt(n(d.cashIn))) +
+    line("− অন্য ক্যাশ বের হয়েছে", fmt(-n(d.cashOut))) +
+    '<div class="rowline total"><span>রাতে ক্যাশ থাকার কথা</span><span class="num">'+fmt(exp)+"</span></div>";
+  var flag=document.getElementById("cashFlag");
+  if(d.countedCash===null||d.countedCash===undefined||d.countedCash===""){
+    flag.innerHTML='<div class="flag over">রাতে ক্যাশ গুনে উপরে বসান, কম-বেশি এখানে দেখাবে।</div>';
+  } else {
+    var diff=r2(n(d.countedCash)-exp);
+    if(diff===0) flag.innerHTML='<div class="flag ok">✓ ক্যাশ ঠিক মিলেছে: '+fmt(exp)+"</div>";
+    else if(diff<0) flag.innerHTML='<div class="flag short">⚠️ ক্যাশ '+fmt(-diff)+' কম আছে (গোনা '+fmt(n(d.countedCash))+", থাকার কথা "+fmt(exp)+")</div>";
+    else flag.innerHTML='<div class="flag over">⚠️ ক্যাশ '+fmt(diff)+' বেশি আছে (গোনা '+fmt(n(d.countedCash))+", থাকার কথা "+fmt(exp)+")</div>";
+  }
+  function line(a,b){ return '<div class="rowline"><span>'+a+'</span><span class="num">'+b+"</span></div>"; }
+}
+function setVal(id,val,placeholder){
+  var el=document.getElementById(id);
+  if(document.activeElement!==el) el.value=val;
+  if(placeholder!==undefined) el.placeholder=placeholder;
+}
+</script>
+<script>
+"use strict";
+function renderCompanies(){
+  var wrap=document.getElementById("companyList");
+  wrap.innerHTML=state.companies.map(function(c){
+    var e=entry(currentDate,c.id,false), p=companyPos(c,currentDate);
+    var status="";
+    if(p.owedTotal>0 && p.toHand>0) status='<span class="chip amber">ম্যানেজারকে দিতে বাকি '+fmt(p.toHand)+"</span>";
+    if(p.awaiting>0) status+=' <span class="chip blue">জমা confirm বাকি '+fmt(p.awaiting)+"</span>";
+    if(p.owedTotal===0) status='<span class="chip">✓ সব জমা হয়েছে</span>';
+    if(p.owedTotal<0) status='<span class="chip blue">কোম্পানির কাছে পাওনা '+fmt(-p.owedTotal)+"</span>";
+    function field(key,label){
+      return '<div><label>'+label+'</label><input type="number" step="0.01" min="0" data-company="'+c.id+'" data-field="'+key+'" value="'+(e[key]||"")+'" placeholder="0"></div>';
+    }
+    return '<div class="company"><div class="chead"><span class="cname">'+esc(c.name)+'</span><span>'+status+"</span></div>"+
+      '<div class="cstats">'+
+        '<span class="stat">লিমিট <b class="num">'+fmt(n(c.limit))+"</b></span>"+
+        '<span class="stat">বাকি লিমিট <b class="num '+(p.limitLeft<0?"neg":"")+'">'+fmt(p.limitLeft)+"</b></span>"+
+        '<span class="stat">ম্যানেজারকে দিতে বাকি <b class="num">'+fmt(Math.max(0,p.toHand))+"</b></span>"+
+        '<span class="stat">জমা confirm বাকি <b class="num">'+fmt(Math.max(0,p.awaiting))+"</b></span>"+
+      "</div>"+
+      '<div class="grid c4">'+
+        field("cashSend","Cash send (ক্যাশে জমা)")+
+        field("cardSend","Card send (সরাসরি credit)")+
+        field("payout","Payout (ক্যাশ থেকে গেল)")+
+        field("commission","কমিশন মোট (ঐচ্ছিক)")+
+        field("handed","ম্যানেজারকে দিলাম")+
+        field("confirmed","জমা confirm হলো")+
+        '<div><label>&nbsp;</label><button class="btn small" data-action="handAll" data-company="'+c.id+'">✓ সব দিলাম</button></div>'+
+        '<div><label>&nbsp;</label><button class="btn small" data-action="confirmAll" data-company="'+c.id+'">✓ সব জমা confirm</button></div>'+
+      "</div></div>";
+  }).join("");
+  /* settings */
+  document.getElementById("companySettings").innerHTML=state.companies.map(function(c){
+    return '<div class="grid c2" style="margin-bottom:8px">'+
+      '<div><label>কোম্পানির নাম</label><input type="text" data-setname="'+c.id+'" value="'+esc(c.name)+'"></div>'+
+      '<div><label>লিমিট (€)</label><input type="number" step="0.01" min="0" data-setlimit="'+c.id+'" value="'+(c.limit||"")+'" placeholder="0"></div></div>';
+  }).join("");
+}
+function renderBaki(){
+  document.getElementById("bakiDateLabel").textContent=currentDate;
+  var bals=bakiBalances().filter(function(b){return b.due!==0;});
+  document.getElementById("bakiBalances").innerHTML = bals.length ?
+    "<table><tr><th>নাম</th><th>মোট বাকি দিলাম</th><th>মোট ফেরত</th><th>এখনো বাকি</th></tr>"+
+    bals.map(function(b){ return "<tr><td>"+esc(b.name)+'</td><td class="num">'+fmt(b.given)+'</td><td class="num">'+fmt(b.repaid)+
+      '</td><td class="num '+(b.due>0?"warn":"pos")+'">'+fmt(b.due)+"</td></tr>"; }).join("")+"</table>"
+    : '<p class="muted">কারো কাছে বাকি নেই।</p>';
+  var today=state.baki.filter(function(b){return b.date===currentDate;});
+  var tt=bakiTotals(function(b){return b.date===currentDate;});
+  document.getElementById("bakiToday").innerHTML =
+    '<p style="margin-bottom:8px">আজ বাকি দিলাম <b class="num">'+fmt(tt.given)+'</b> · আজ ফেরত পেলাম <b class="num">'+fmt(tt.repaid)+"</b></p>"+
+    (today.length ? "<table><tr><th>নাম</th><th>ধরন</th><th>টাকা</th><th>নোট</th><th></th></tr>"+
+      today.map(function(b){ return "<tr><td>"+esc(b.name)+"</td><td>"+(b.type==="given"?"বাকি দিলাম":"ফেরত পেলাম")+
+        '</td><td class="num">'+fmt(n(b.amount))+"</td><td>"+esc(b.note||"")+
+        '</td><td><button class="btn small danger" data-bakidel="'+b.id+'">মুছুন</button></td></tr>'; }).join("")+"</table>"
+      : '<p class="muted">আজ কোনো বাকি লেনদেন নেই।</p>');
+}
+function monthOf(date){ return date.slice(0,7); }
+function renderReport(){
+  var m=document.getElementById("monthInput").value || monthOf(currentDate);
+  var net=companyDayNetCash(currentDate), d=day(currentDate,false), exp=cashExpected(currentDate);
+  var bt=bakiTotals(function(b){return b.date===currentDate;});
+  var bm=bakiTotals(function(b){return monthOf(b.date)===m;});
+  var html='<div class="card"><h2>📅 দিনের রিপোর্ট — '+currentDate+"</h2>"+
+    line("সকালের ক্যাশ",fmt(openingFor(currentDate).value))+
+    line("কোম্পানি cash send",fmt(net.send))+line("কোম্পানি payout",fmt(-net.payout))+
+    line("ম্যানেজারকে দেওয়া",fmt(-net.handed))+
+    line("অন্য ঢুকেছে / বের হয়েছে",fmt(n(d.cashIn))+" / "+fmt(-n(d.cashOut)))+
+    line("রাতে ক্যাশ থাকার কথা",fmt(exp))+
+    line("রাতে গুনে পাওয়া",(d.countedCash===null||d.countedCash===undefined||d.countedCash==="")?"—":fmt(n(d.countedCash)))+
+    line("আজ বাকি দিলাম / ফেরত পেলাম",fmt(bt.given)+" / "+fmt(bt.repaid))+"</div>";
+  /* monthly per company */
+  var rows=state.companies.map(function(c){
+    var t={cashSend:0,cardSend:0,payout:0,handed:0,confirmed:0,commission:0};
+    Object.keys(state.days).forEach(function(ds){ if(monthOf(ds)!==m) return;
+      var e=(state.days[ds].entries||{})[c.id]; if(!e) return;
+      Object.keys(t).forEach(function(k){t[k]+=n(e[k]);}); });
+    var p=companyPos(c,currentDate);
+    return "<tr><td>"+esc(c.name)+'</td><td class="num">'+fmt(t.cashSend)+'</td><td class="num">'+fmt(t.cardSend)+
+      '</td><td class="num">'+fmt(t.payout)+'</td><td class="num">'+fmt(t.handed)+'</td><td class="num">'+fmt(t.confirmed)+
+      '</td><td class="num">'+fmt(t.commission)+'</td><td class="num">'+fmt(Math.max(0,p.toHand))+
+      '</td><td class="num">'+fmt(p.limitLeft)+"</td></tr>";
+  }).join("");
+  html+='<div class="card"><h2>🗓️ মাসের রিপোর্ট — '+m+"</h2>"+
+    '<div style="overflow-x:auto"><table><tr><th>কোম্পানি</th><th>Cash send</th><th>Card send</th><th>Payout</th><th>ম্যানেজারকে</th><th>জমা confirm</th><th>কমিশন</th><th>দিতে বাকি*</th><th>বাকি লিমিট*</th></tr>'+
+    rows+"</table></div>"+
+    '<p class="muted small">* দিতে বাকি আর বাকি লিমিট আজকের তারিখ ('+currentDate+") পর্যন্ত হিসাব, আগের মাসের বকেয়া থাকলে সেটাও ধরা আছে।</p>"+
+    line("মাসে বাকি দিলাম",fmt(bm.given))+line("মাসে বাকি ফেরত পেলাম",fmt(bm.repaid))+"</div>";
+  /* daily rows in month */
+  var days=Object.keys(state.days).filter(function(ds){return monthOf(ds)===m;}).sort();
+  if(days.length){
+    html+='<div class="card"><h2>দিন অনুযায়ী — '+m+'</h2><div style="overflow-x:auto"><table>'+
+      "<tr><th>তারিখ</th><th>Cash send</th><th>Payout</th><th>ম্যানেজারকে</th><th>ক্যাশ থাকার কথা</th><th>গুনে পাওয়া</th><th>কম-বেশি</th></tr>"+
+      days.map(function(ds){ var dd=day(ds,false), nn=companyDayNetCash(ds), ee=cashExpected(ds);
+        var counted=(dd.countedCash===null||dd.countedCash===undefined||dd.countedCash==="")?null:n(dd.countedCash);
+        var diff=counted===null?null:r2(counted-ee);
+        return "<tr><td>"+ds+'</td><td class="num">'+fmt(nn.send)+'</td><td class="num">'+fmt(nn.payout)+
+          '</td><td class="num">'+fmt(nn.handed)+'</td><td class="num">'+fmt(ee)+'</td><td class="num">'+
+          (counted===null?"—":fmt(counted))+'</td><td class="num '+(diff===null?"":diff<0?"neg":diff>0?"warn":"pos")+'">'+
+          (diff===null?"—":fmt(diff))+"</td></tr>"; }).join("")+"</table></div></div>";
+  }
+  document.getElementById("reportBody").innerHTML=html;
+  function line(a,b){ return '<div class="rowline"><span>'+a+'</span><span class="num">'+b+"</span></div>"; }
+}
+function renderAll(){
+  document.getElementById("partTitle").textContent=PART_TITLES[currentPart];
+  ["cash","company","baki","report"].forEach(function(p){
+    document.getElementById("part-"+p).classList.toggle("hidden",p!==currentPart);
+  });
+  document.querySelectorAll("[data-part]").forEach(function(b){
+    b.classList.toggle("active",b.getAttribute("data-part")===currentPart); });
+  var di=document.getElementById("dateInput"); if(di.value!==currentDate) di.value=currentDate;
+  renderTiles(); renderCash(); renderCompanies(); renderBaki(); renderReport();
+  document.getElementById("lockNowBtn").classList.toggle("hidden",!state.pinHash);
+}
+/* keep focus while typing: re-render numbers but not the field being edited */
+function softRender(){ var a=document.activeElement;
+  var key=a&&a.getAttribute?a.getAttribute("data-company")+"|"+a.getAttribute("data-field"):null;
+  var id=a?a.id:null; renderAll();
+  var el=null;
+  if(key && key!=="null|null"){ var parts=key.split("|");
+    el=document.querySelector('[data-company="'+parts[0]+'"][data-field="'+parts[1]+'"]'); }
+  else if(id) el=document.getElementById(id);
+  if(el && el!==document.activeElement){ el.focus(); var v=el.value; try{el.setSelectionRange(v.length,v.length);}catch(e){} }
+}
+</script>
+<script>
+"use strict";
+/* ---------- events ---------- */
+document.querySelectorAll("[data-part]").forEach(function(b){
+  b.addEventListener("click",function(){ currentPart=b.getAttribute("data-part"); renderAll(); try{window.scrollTo(0,0);}catch(e){} });
+});
+document.getElementById("dateInput").addEventListener("change",function(e){ if(e.target.value){ currentDate=e.target.value; renderAll(); }});
+document.getElementById("prevDayBtn").addEventListener("click",function(){ currentDate=shiftDate(currentDate,-1); renderAll(); });
+document.getElementById("nextDayBtn").addEventListener("click",function(){ currentDate=shiftDate(currentDate,1); renderAll(); });
+document.getElementById("todayBtn").addEventListener("click",function(){ currentDate=todayStr(); renderAll(); });
+document.getElementById("monthInput").addEventListener("change",renderReport);
+document.getElementById("printBtn").addEventListener("click",function(){
+  document.querySelectorAll("section.part").forEach(function(s){ s.removeAttribute("id-print"); });
+  var rep=document.getElementById("part-report"); rep.id="printable"; rep.classList.remove("hidden");
+  window.print();
+  setTimeout(function(){ rep.id="part-report"; renderAll(); },300);
+});
+[["openingCash","openingCash"],["countedCash","countedCash"],["cashIn","cashIn"],["cashOut","cashOut"]].forEach(function(pair){
+  document.getElementById(pair[0]).addEventListener("input",function(e){
+    var d=day(currentDate,true);
+    d[pair[1]] = e.target.value==="" ? (pair[1]==="cashIn"||pair[1]==="cashOut"?0:null) : n(e.target.value);
+    save(); softRender();
+  });
+});
+document.getElementById("dayNote").addEventListener("input",function(e){
+  day(currentDate,true).note=e.target.value; save();
+});
+document.getElementById("companyList").addEventListener("input",function(e){
+  var cid=e.target.getAttribute("data-company"), f=e.target.getAttribute("data-field");
+  if(!cid||!f) return;
+  entry(currentDate,cid,true)[f]=n(e.target.value); save(); softRender();
+});
+document.getElementById("companyList").addEventListener("click",function(e){
+  var btn=e.target.closest("[data-action]"); if(!btn) return;
+  var cid=btn.getAttribute("data-company"), act=btn.getAttribute("data-action");
+  var comp=state.companies.filter(function(c){return c.id===cid;})[0]; if(!comp) return;
+  var before=companyCum(cid,currentDate,true), today=entry(currentDate,cid,true);
+  if(act==="handAll"){
+    var need=r2(before.cashSend-before.payout-before.handed + today.cashSend - today.payout);
+    today.handed=Math.max(0,need); toast(comp.name+": ম্যানেজারকে দেওয়া "+fmt(today.handed)+" বসানো হলো");
+  } else if(act==="confirmAll"){
+    var awaitAmt=r2(before.handed-before.confirmed + today.handed);
+    today.confirmed=Math.max(0,awaitAmt); toast(comp.name+": জমা confirm "+fmt(today.confirmed)+" বসানো হলো");
+  }
+  save(); renderAll();
+});
+document.getElementById("companySettings").addEventListener("input",function(e){
+  var nameId=e.target.getAttribute("data-setname"), limitId=e.target.getAttribute("data-setlimit");
+  state.companies.forEach(function(c){
+    if(c.id===nameId) c.name=e.target.value;
+    if(c.id===limitId) c.limit=n(e.target.value);
+  });
+  save(); softRender();
+});
+document.getElementById("addCompanyBtn").addEventListener("click",function(){
+  state.companies.push({id:uid(),name:"নতুন কোম্পানি",limit:0}); save(); renderAll(); toast("নতুন কোম্পানি যোগ হলো, নাম আর লিমিট বসান");
+});
+document.getElementById("bakiAddBtn").addEventListener("click",function(){
+  var name=document.getElementById("bakiName").value.trim();
+  var amount=n(document.getElementById("bakiAmount").value);
+  if(!name){ toast("আগে নাম লিখুন"); return; }
+  if(amount<=0){ toast("টাকার পরিমাণ বসান"); return; }
+  state.baki.push({id:uid(),date:currentDate,name:name,
+    type:document.getElementById("bakiType").value,amount:amount,
+    note:document.getElementById("bakiNote").value.trim()});
+  document.getElementById("bakiAmount").value=""; document.getElementById("bakiNote").value="";
+  save(); renderAll(); toast("বাকি হিসাব যোগ হলো");
+});
+document.getElementById("bakiToday").addEventListener("click",function(e){
+  var id=e.target.getAttribute("data-bakidel"); if(!id) return;
+  if(!confirm("এই বাকি লেনদেনটা মুছে ফেলবেন?")) return;
+  state.baki=state.baki.filter(function(b){return b.id!==id;}); save(); renderAll();
+});
+/* backup */
+document.getElementById("exportBtn").addEventListener("click",function(){
+  var blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+  var a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download="shop-daily-hisab-backup-"+todayStr()+".json"; document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },400);
+  toast("Backup ডাউনলোড হলো");
+});
+document.getElementById("importFile").addEventListener("change",function(e){
+  var f=e.target.files[0]; if(!f) return;
+  var reader=new FileReader();
+  reader.onload=function(){
+    try{ var s=JSON.parse(reader.result);
+      if(!s||!Array.isArray(s.companies)||typeof s.days!=="object"||!Array.isArray(s.baki)) throw new Error("bad");
+      if(!confirm("Backup ফেরত আনলে এখনকার হিসাব বদলে যাবে। নিশ্চিত?")) return;
+      state=s; save(); renderAll(); toast("Backup ফেরত আনা হলো");
+    }catch(err){ toast("এই ফাইলটা ঠিক Backup না"); }
+    e.target.value="";
+  };
+  reader.readAsText(f);
+});
+/* PIN (optional, stored as hash only) */
+function hashPin(pin){
+  if(window.crypto && crypto.subtle && window.isSecureContext){
+    return crypto.subtle.digest("SHA-256",new TextEncoder().encode("sdh:"+pin)).then(function(buf){
+      return Array.from(new Uint8Array(buf)).map(function(b){return b.toString(16).padStart(2,"0");}).join("");
+    });
+  }
+  var h=5381; for(var i=0;i<pin.length;i++) h=((h<<5)+h+pin.charCodeAt(i))>>>0;
+  return Promise.resolve("fallback:"+h.toString(16));
+}
+document.getElementById("pinSetBtn").addEventListener("click",function(){
+  var pin=prompt(state.pinHash?"নতুন PIN লিখুন (খালি রাখলে PIN উঠে যাবে):":"PIN লিখুন (কমপক্ষে ৪ সংখ্যা):");
+  if(pin===null) return;
+  if(pin===""){ if(state.pinHash && confirm("PIN তুলে দেবেন?")){ state.pinHash=null; save(); renderAll(); toast("PIN উঠে গেল"); } return; }
+  if(pin.length<4){ toast("PIN কমপক্ষে ৪ সংখ্যার হতে হবে"); return; }
+  var again=prompt("আবার একই PIN লিখুন:");
+  if(again!==pin){ toast("দুইবার PIN মিললো না"); return; }
+  hashPin(pin).then(function(h){ state.pinHash=h; save(); renderAll(); toast("PIN সেট হলো"); });
+});
+function lockNow(){ if(!state.pinHash) return;
+  sessionStorage.removeItem("sdhUnlocked");
+  document.getElementById("lockWrap").classList.add("show");
+  document.getElementById("pinInput").value=""; document.getElementById("pinInput").focus();
+}
+document.getElementById("lockNowBtn").addEventListener("click",lockNow);
+function tryUnlock(){
+  var pin=document.getElementById("pinInput").value;
+  hashPin(pin).then(function(h){
+    if(h===state.pinHash){ sessionStorage.setItem("sdhUnlocked","1");
+      document.getElementById("lockWrap").classList.remove("show");
+      document.getElementById("pinError").classList.add("hidden");
+    } else { document.getElementById("pinError").classList.remove("hidden");
+      document.getElementById("pinInput").value=""; document.getElementById("pinInput").focus(); }
+  });
+}
+document.getElementById("pinUnlockBtn").addEventListener("click",tryUnlock);
+document.getElementById("pinInput").addEventListener("keydown",function(e){ if(e.key==="Enter") tryUnlock(); });
+/* init */
+document.getElementById("monthInput").value=monthOf(currentDate);
+renderAll();
+if(state.pinHash && sessionStorage.getItem("sdhUnlocked")!=="1") lockNow();
+/* exposed for verification tests */
+window.SDH={getState:function(){return state;},companyPos:companyPos,companyDayNetCash:companyDayNetCash,
+  cashExpected:cashExpected,bakiBalances:bakiBalances,
+  setDate:function(d){currentDate=d;renderAll();},renderAll:renderAll};
+</script>
+</body>
+</html>
