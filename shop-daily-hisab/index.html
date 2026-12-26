@@ -750,7 +750,7 @@ function renderLockBar(){
     var dd=day(currentDate,true); dd.locked=false; audit("unlock-day",reason); save(); renderAll(); toast("দিন খোলা হলো, কারণ audit-এ রইলো");
   });
 }
-var cashSetupOpen=null; /* null = auto (open only until first save) */
+var cashSetupOpen=false; /* always collapsed; toggle on when needed */
 var closingOpen=false, cashDraft=null, cashLastSavedDate=null;
 function cashDraftFor(){
   if(cashDraft && cashDraft.date===currentDate) return cashDraft;
@@ -791,23 +791,30 @@ function renderTiles(){
 }
 function renderCashSetup(){
   var setup=state.cashSetup, wrap=document.getElementById("cashSetupWrap");
-  var open=(cashSetupOpen===null)?!setup:cashSetupOpen;
+  var open=cashSetupOpen===true;
   var html="";
   if(setup){
     html+='<div class="cash-setup-line"><span>🏁 শুরুর ক্যাশ (setup): <b class="num">'+fmt(setup.amount)+"</b></span>"+
       '<span class="muted">'+setup.date+" থেকে শুরু</span>"+
       '<button type="button" class="btn small" id="cashSetupToggleBtn">'+(open?"বন্ধ করুন ▾":"বদলাতে খুলুন ▸")+"</button></div>";
+  } else {
+    html+='<div class="cash-setup-line"><span>🏁 শুরুর ক্যাশ setup করা নাই</span>'+
+      '<span class="muted">দরকার হলে খুলুন</span>'+
+      '<button type="button" class="btn small" id="cashSetupToggleBtn">'+(open?"বন্ধ করুন ▾":"খুলুন ▸")+"</button></div>";
   }
   if(open){
     html+='<div class="card" style="background:#fff8e6;border-style:dashed"><h3>🏁 শুরুর ক্যাশ setup — একবারই</h3>'+
       '<p class="muted small" style="margin-bottom:10px">আজ থেকে হিসাব শুরু হলে এখন মেইন ক্যাশে মোট কত টাকা আছে বসিয়ে Save করুন। এরপর এটা hide থাকবে, হিসাব এখান থেকেই চলবে।</p>'+
       '<div class="grid c2"><div><label>এখন মেইন ক্যাশে মোট কত টাকা আছে</label>'+
       '<input type="text" inputmode="decimal" autocomplete="off" class="amt" id="cashSetupAmount" placeholder="€" value="'+(setup?setup.amount:"")+'"></div>'+
-      '<div style="align-self:end"><button type="button" class="btn primary" id="cashSetupSaveBtn" style="width:100%">💾 শুরুর ক্যাশ Save করুন</button></div></div></div>';
+      '<div style="align-self:end;display:flex;gap:8px"><button type="button" class="btn primary" id="cashSetupSaveBtn" style="flex:1">💾 শুরুর ক্যাশ Save করুন</button>'+
+      '<button type="button" class="btn" id="cashSetupCancelBtn">বাতিল</button></div></div></div>';
   }
   wrap.innerHTML=html;
   var tog=document.getElementById("cashSetupToggleBtn");
   if(tog) tog.addEventListener("click",function(){ cashSetupOpen=!open; renderCashSetup(); });
+  var cnc=document.getElementById("cashSetupCancelBtn");
+  if(cnc) cnc.addEventListener("click",function(){ cashSetupOpen=false; renderCashSetup(); });
   var sv=document.getElementById("cashSetupSaveBtn");
   if(sv) sv.addEventListener("click",function(){
     var amt=n(document.getElementById("cashSetupAmount").value);
@@ -2370,7 +2377,7 @@ var D={
 "মোট ক্যাশ এখন":"Total cash now","গুনে পাওয়া (closing save)":"Counted (closing saved)","হিসাব অনুযায়ী থাকার কথা":"Expected by accounts",
 "মোট বাকি পাওনা":"Total credit receivable","customer-দের কাছে পাওনা":"Owed by customers","মোট জমা আছে":"Total deposits held",
 "customer-দের টাকা হাতে":"Customers' money in hand","কোম্পানি পাবে":"Company will get","আমি পাবো (বেশি দিলাম)":"I will get (paid extra)","সব clear":"All clear",
-"শুরুর ক্যাশ (setup):":"Starting cash (setup):","থেকে শুরু":"start","বন্ধ করুন ▾":"Close ▾","বদলাতে খুলুন ▸":"Open to change ▸",
+"শুরুর ক্যাশ setup করা নাই":"Starting cash not set up","দরকার হলে খুলুন":"open if needed","খুলুন ▸":"Open ▸","শুরুর ক্যাশ (setup):":"Starting cash (setup):","থেকে শুরু":"start","বন্ধ করুন ▾":"Close ▾","বদলাতে খুলুন ▸":"Open to change ▸",
 "শুরুর ক্যাশ setup — একবারই":"Starting cash setup — one time only",
 "আজ থেকে হিসাব শুরু হলে এখন মেইন ক্যাশে মোট কত টাকা আছে বসিয়ে Save করুন। এরপর এটা hide থাকবে, হিসাব এখান থেকেই চলবে।":"If accounts start today, enter how much total cash is in the main cash now and Save. It stays hidden after that; accounts run from here.",
 "এখন মেইন ক্যাশে মোট কত টাকা আছে":"How much total cash is in main cash now","শুরুর ক্যাশ Save করুন":"Save starting cash",
