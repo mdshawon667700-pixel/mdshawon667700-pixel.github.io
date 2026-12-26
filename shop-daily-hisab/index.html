@@ -260,13 +260,13 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
         <h2>💶 আজকের ক্যাশ</h2>
         <div class="grid c2">
           <div><label>সকালের ক্যাশ (আগের দিনের ক্লোজিং থেকে আসে, বদলানো যাবে)</label>
-            <input type="number" step="0.01" min="0" id="openingCash" placeholder="0"></div>
+            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="openingCash" placeholder="€"></div>
           <div><label>রাতে গুনে পাওয়া ক্যাশ</label>
-            <input type="number" step="0.01" min="0" id="countedCash" placeholder="গুনে বসান"></div>
+            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="countedCash" placeholder="গুনে বসান"></div>
           <div><label>অন্য ক্যাশ ঢুকেছে (+)</label>
-            <input type="number" step="0.01" min="0" id="cashIn" placeholder="0"></div>
+            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="cashIn" placeholder="€"></div>
           <div><label>অন্য ক্যাশ বের হয়েছে (−) যেমন খরচ</label>
-            <input type="number" step="0.01" min="0" id="cashOut" placeholder="0"></div>
+            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="cashOut" placeholder="€"></div>
         </div>
         <div style="margin-top:14px" id="cashLines"></div>
         <div id="cashFlag"></div>
@@ -411,7 +411,10 @@ function uid(){ return "id" + Date.now().toString(36) + Math.random().toString(3
 function todayStr(){ var d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
 function shiftDate(s,days){ var p=s.split("-"); var d=new Date(+p[0],+p[1]-1,+p[2]+days);
   return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
-function n(v){ var x=parseFloat(v); return isFinite(x)?x:0; }
+function n(v){ if(typeof v==="string"){ v=v.replace(/[০-৯]/g,function(d){return "০১২৩৪৫৬৭৮৯".indexOf(d);}).replace(/\s+/g,"");
+    if(v.indexOf(",")>=0&&v.indexOf(".")>=0) v=v.replace(/\./g,"").replace(",",".");
+    else v=v.replace(",","."); }
+  var x=parseFloat(v); return isFinite(x)?x:0; }
 function r2(x){ return Math.round(x*100)/100; }
 function fmt(x){ var v=r2(x); var s=Math.abs(v).toLocaleString("en-IE",{minimumFractionDigits:2,maximumFractionDigits:2});
   return (v<0?"−€":"€")+s; }
@@ -726,6 +729,29 @@ function coDirty(cid){
   return n(d.creditWork)!==sv.creditWork || n(d.paid)!==sv.paid || r2(n(d.limit))!==sv.limit || coDraftOpening(d)!==sv.openingBalance;
 }
 function coAnyDirty(){ return state.companies.some(function(c){ return coDirty(c.id); }); }
+/* Typing update: change ONLY the calculated numbers/labels around the field.
+   Never re-render the list and never touch the focused input, so the cursor
+   stays where Shawon is typing and backspace/delete work normally. */
+function coUpdateLive(cid){
+  var c=coCompany(cid); if(!c) return;
+  var p=companyPos(c,currentDate), d=coDraft(cid), dirty=coDirty(cid);
+  var draftPrev=r2(p.prevBalance-p.openingBalance+coDraftOpening(d));
+  var draftBal=r2(draftPrev+n(d.creditWork)-n(d.paid));
+  function set(sel,txt){ var el=document.querySelector(sel); if(el) el.textContent=txt; }
+  function tog(sel,hide){ var el=document.querySelector(sel); if(el) el.classList.toggle("hidden",!!hide); }
+  var prevLabel=(c.openingFrom&&c.openingFrom>=currentDate)?(draftPrev<0?"শুরুর বেশি দেওয়া (setup)":"শুরুর বাকি (setup)"):(draftPrev<0?"আগের দিনের বেশি দেওয়া":"আগের দিনের বাকি");
+  set('[data-coprevlabel="'+cid+'"]',"১ · "+prevLabel);
+  set('[data-coprev="'+cid+'"]',fmt(Math.abs(draftPrev)));
+  set('[data-coreslabel="'+cid+'"]',"৪ · "+(draftBal>0?"বাকি রইলো":(draftBal<0?"বেশি দিলাম":"সব clear"))+(dirty?" (Save করলে)":""));
+  set('[data-coresult="'+cid+'"]',fmt(Math.abs(draftBal)));
+  set('[data-colimlabel="'+cid+'"]',"৬ · এখন বাকি limit আছে"+(dirty?" (Save করলে)":""));
+  set('[data-colimitleft="'+cid+'"]',n(d.limit)>0?fmt(r2(n(d.limit)-draftBal)):"—");
+  tog('[data-colimitnone="'+cid+'"]',n(d.limit)>0);
+  tog('[data-codirty="'+cid+'"]',!dirty);
+  tog('[data-cocancel="'+cid+'"]',!dirty);
+  tog('[data-cosaved="'+cid+'"]',dirty||companyLastSaved!==coDraftKey(cid));
+  var sa=document.getElementById("companySaveAllCard"); if(sa) sa.classList.toggle("hidden",!coAnyDirty());
+}
 function companyBalanceUpTo(companyId,date){
   var comp=(state.companies||[]).filter(function(c){return c.id===companyId;})[0];
   var bal=companyOpening(comp,date);
@@ -762,7 +788,7 @@ function renderCompanies(){
       :boxText("limit","🎯 বাকি limit মোট","—","কোনো কোম্পানির limit বসানো নাই"))+
     "</div>";
   /* --- collapsed company list --- */
-  var saveAll=coAnyDirty()?'<div class="card" style="border-color:#f3c2bd"><div class="toolbar"><span class="co-unsaved">● Save হয়নি এমন হিসাব আছে</span><span class="spacer"></span><button class="btn primary" id="companySaveAllBtn">💾 সব Save করুন</button></div></div>':"";
+  var saveAll='<div class="card'+(coAnyDirty()?"":" hidden")+'" id="companySaveAllCard" style="border-color:#f3c2bd"><div class="toolbar"><span class="co-unsaved">● Save হয়নি এমন হিসাব আছে</span><span class="spacer"></span><button class="btn primary" id="companySaveAllBtn">💾 সব Save করুন</button></div></div>';
   document.getElementById("companyList").innerHTML=
     '<div class="card"><h2>🏢 কোম্পানি হিসাব — '+currentDate+'</h2>'+
     '<p class="muted small">কোম্পানির নামে click করে হিসাব খুলুন, লিখে 💾 Save চাপুন। Save না চাপলে হিসাব জমা হবে না।</p></div>'+
@@ -782,30 +808,30 @@ function renderCompanies(){
         :'<span class="co-limitline">Default limit বসানো নাই — খুলে setup করুন'+openingLine+'</span>';
       var head='<button type="button" class="co-head" data-cotoggle="'+c.id+'" aria-expanded="'+open+'">'+
         '<span class="co-namewrap"><span class="co-name" data-coname="'+c.id+'">'+esc(c.name)+'</span>'+limitLine+'</span>'+
-        '<span class="co-headright">'+(dirty?'<span class="co-unsaved">● Save হয়নি</span>':"")+amtHtml+
+        '<span class="co-headright"><span class="co-unsaved'+(dirty?"":" hidden")+'" data-codirty="'+c.id+'">● Save হয়নি</span>'+amtHtml+
         '<span class="chev">'+(open?"▾":"▸")+'</span></span></button>';
       if(!open) return '<div class="co-row">'+head+'</div>';
       var prevLabel=(c.openingFrom&&c.openingFrom>=currentDate)?(draftPrev<0?"শুরুর বেশি দেওয়া (setup)":"শুরুর বাকি (setup)"):(draftPrev<0?"আগের দিনের বেশি দেওয়া":"আগের দিনের বাকি");
       var resLabel=draftBal>0?"বাকি রইলো":(draftBal<0?"বেশি দিলাম":"সব clear");
       function field(key,label){
-        return '<div class="stat"><span>'+label+'</span><input type="number" step="0.01" min="0" '+((locked&&key!=="limit")?"disabled":"")+
-          ' data-company="'+c.id+'" data-field="'+key+'" value="'+esc(d[key])+'" placeholder="0"></div>';
+        return '<div class="stat"><span>'+label+'</span><input type="text" inputmode="decimal" autocomplete="off" class="amt" '+((locked&&key!=="limit")?"disabled":"")+
+          ' data-company="'+c.id+'" data-field="'+key+'" value="'+esc(d[key])+'" placeholder="€"></div>';
       }
-      var savedChip=(!dirty&&companyLastSaved===coDraftKey(c.id))?'<span class="co-saved">✓ Save হয়েছে</span>':"";
+      var savedChip='<span class="co-saved'+((!dirty&&companyLastSaved===coDraftKey(c.id))?"":" hidden")+'" data-cosaved="'+c.id+'">✓ Save হয়েছে</span>';
       var body='<div class="co-body"><div style="height:12px"></div><div class="simple-company">'+
-        '<div class="stat"><span>১ · '+prevLabel+'</span><b class="num">'+fmt(Math.abs(draftPrev))+'</b></div>'+
+        '<div class="stat"><span data-coprevlabel="'+c.id+'">১ · '+prevLabel+'</span><b class="num" data-coprev="'+c.id+'">'+fmt(Math.abs(draftPrev))+'</b></div>'+
         field("creditWork","২ · আজ কত credit কাজ করলাম")+
         field("paid","৩ · আজ কত pay করলাম")+
-        '<div class="stat"><span>৪ · '+resLabel+(dirty?" (Save করলে)":"")+'</span><b class="num">'+fmt(Math.abs(draftBal))+'</b></div>'+
+        '<div class="stat"><span data-coreslabel="'+c.id+'">৪ · '+resLabel+(dirty?" (Save করলে)":"")+'</span><b class="num" data-coresult="'+c.id+'">'+fmt(Math.abs(draftBal))+'</b></div>'+
         field("limit","৫ · Default limit (by default কত থাকবে)")+
-        '<div class="stat"><span>৬ · এখন বাকি limit আছে'+(dirty?" (Save করলে)":"")+'</span><b class="num">'+
+        '<div class="stat"><span data-colimlabel="'+c.id+'">৬ · এখন বাকি limit আছে'+(dirty?" (Save করলে)":"")+'</span><b class="num" data-colimitleft="'+c.id+'">'+
           (n(d.limit)>0?fmt(r2(n(d.limit)-draftBal)):"—")+'</b>'+
-          (n(d.limit)>0?"":'<span style="margin:4px 0 0">limit বসানো নাই</span>')+'</div>'+
+          '<span style="margin:4px 0 0" data-colimitnone="'+c.id+'"'+(n(d.limit)>0?' class="hidden"':"")+'>limit বসানো নাই</span></div>'+
         '</div>'+
         '<div class="co-setup"><h4>🛠️ প্রথমবার setup — আজ থেকে হিসাব শুরু</h4>'+
         '<p class="muted small" style="margin:0">আগের দিনের হিসাব নাই। প্রথমবার উপরে <b>Default limit</b> বসান, আর এখন কোম্পানির কাছে বাকি/বেশি কিছু থাকলে নিচে <b>শুরুর বাকি/বেশি</b> বসান (না থাকলে ০)। তারপর 💾 Save চাপুন — বাকি limit এই limit আর শুরুর হিসাব থেকেই বের হবে।</p>'+
         '<div class="row"><div><label>শুরুর বাকি / বেশি (€)</label>'+
-        '<input type="number" step="0.01" min="0" data-company="'+c.id+'" data-field="openingAmount" value="'+esc(d.openingAmount)+'" placeholder="0"></div>'+
+        '<input type="text" inputmode="decimal" autocomplete="off" class="amt" data-company="'+c.id+'" data-field="openingAmount" value="'+esc(d.openingAmount)+'" placeholder="€"></div>'+
         '<div><label>এটা বাকি না বেশি?</label><select data-company="'+c.id+'" data-field="openingType">'+
         '<option value="baki"'+(d.openingType!=="besi"?" selected":"")+'>বাকি — কোম্পানি পাবে</option>'+
         '<option value="besi"'+(d.openingType==="besi"?" selected":"")+'>বেশি দেওয়া — আমি পাবো</option>'+
@@ -813,7 +839,7 @@ function renderCompanies(){
         (c.openingFrom?'<p class="muted small" style="margin:8px 0 0">Setup শুরু: '+esc(c.openingFrom)+'</p>':"")+
         '</div><div class="co-actions">'+
         '<button type="button" class="btn primary" data-cosave="'+c.id+'">💾 Save করুন</button>'+
-        (dirty?'<button type="button" class="btn" data-cocancel="'+c.id+'">বাতিল (আগেরটায় ফেরত)</button>':"")+
+        '<button type="button" class="btn'+(dirty?"":" hidden")+'" data-cocancel="'+c.id+'">বাতিল (আগেরটায় ফেরত)</button>'+
         savedChip+
         (locked?'<span class="chip red">🔒 দিন বন্ধ আছে</span>':"")+
         '</div></div>';
@@ -878,7 +904,7 @@ function renderCompanies(){
     '<div class="co-namegrid">'+state.companies.map(function(c){
       var bl=r2(limitFor(c,currentDate));
       return '<div class="co-namerow"><input type="text" data-setname="'+c.id+'" value="'+esc(c.name)+'" aria-label="কোম্পানির নাম">'+
-        '<input type="number" step="0.01" min="0" data-setlimit="'+c.id+'" value="'+(bl||"")+'" placeholder="Limit €" aria-label="Default limit">'+
+        '<input type="text" inputmode="decimal" autocomplete="off" class="amt" data-setlimit="'+c.id+'" value="'+(bl||"")+'" placeholder="Limit €" aria-label="Default limit">'+
         '<button type="button" class="btn small" data-savelimit="'+c.id+'">💾 Save</button></div>';
     }).join("")+'</div>';
 }
@@ -996,7 +1022,7 @@ function renderKhataForm(){
       '<div class="grid c2">'+
       '<div><label>তারিখ</label><input type="date" id="khNewDate" value="'+currentDate+'"></div>'+
       '<div><label>নাম</label><input type="text" id="khNewName" placeholder="কার নামে" autocomplete="off"></div>'+
-      '<div><label>টাকা (€)</label><input type="number" step="0.01" min="0" id="khNewAmount" placeholder="0"></div>'+
+      '<div><label>টাকা (€)</label><input type="text" inputmode="decimal" autocomplete="off" class="amt" id="khNewAmount" placeholder="€"></div>'+
       (khataKind==="baki"
         ? '<div><label>Category</label><select id="khNewCategory">'+categoryOptions()+'</select></div>'+
           '<div><label>Custom category (চাইলে লিখুন)</label><input type="text" id="khCustomCat" placeholder="নতুন category-র নাম" autocomplete="off"></div>'
@@ -1028,7 +1054,7 @@ function renderKhataForm(){
       '<div><label>তারিখ</label><input type="date" id="khTxnDate" value="'+currentDate+'"></div>'+
       '<div><label>কী হলো</label><select id="khTxnType">'+types.map(function(t){
         return '<option value="'+t[0]+'"'+(t[0]===khataForm.type?" selected":"")+'>'+t[1]+'</option>'; }).join("")+'</select></div>'+
-      '<div><label>টাকা (€)</label><input type="number" step="0.01" min="0" id="khTxnAmount" placeholder="0"></div>'+
+      '<div><label>টাকা (€)</label><input type="text" inputmode="decimal" autocomplete="off" class="amt" id="khTxnAmount" placeholder="€"></div>'+
       '<div><label>নোট / কারণ</label><input type="text" id="khTxnNote" placeholder="ছোট করে লিখুন"></div>'+
       '</div>',"txn","Save করুন",locked,
       (k.kind==="joma"?'<p class="muted small" style="margin-top:10px">Send হলে এখানে cash কাটবে না — send-এর হিসাব Company tab-এ বসান, double হবে না। Cash নিয়ে গেলে main cash থেকে কমবে।</p>':""));
@@ -1041,7 +1067,7 @@ function renderKhataForm(){
       '<div class="grid c2">'+
       '<div><label>তারিখ</label><input type="date" id="khEditDate" value="'+esc(txn.date)+'"></div>'+
       '<div><label>ধরন</label><input type="text" value="'+esc(KHATA_TXN_LABEL[txn.type]||txn.type)+'" disabled></div>'+
-      '<div><label>টাকা (€)</label><input type="number" step="0.01" min="0" id="khEditAmount" value="'+n(txn.amount)+'"></div>'+
+      '<div><label>টাকা (€)</label><input type="text" inputmode="decimal" autocomplete="off" class="amt" id="khEditAmount" value="'+(n(txn.amount)||"")+'" placeholder="€"></div>'+
       '<div><label>নোট / কারণ</label><input type="text" id="khEditNote" value="'+esc(txn.note||"")+'"></div>'+
       '</div>',"txnedit","Save করুন",isLocked(txn.date),"");
     var ea=document.getElementById("khEditAmount"); if(ea) ea.focus();
@@ -1356,7 +1382,7 @@ document.getElementById("printBtn").addEventListener("click",function(){
     if(isLocked(currentDate)){ toast("দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); renderAll(); return; }
     var d=day(currentDate,true);
     d[pair[1]] = e.target.value==="" ? (pair[1]==="cashIn"||pair[1]==="cashOut"?0:null) : n(e.target.value);
-    save(); softRender();
+    save(); renderTiles(); renderCash(); /* cash inputs are static + setVal skips the focused one: cursor untouched */
   });
 });
 document.getElementById("dayNote").addEventListener("input",function(e){
@@ -1370,11 +1396,9 @@ document.getElementById("companyList").addEventListener("input",function(e){
   var d=coDraft(cid); d[f]=e.target.value;
   companyDrafts[coDraftKey(cid)]=d;
   if(companyLastSaved===coDraftKey(cid)) companyLastSaved=null;
-  /* re-render but keep focus + cursor in the field being typed */
-  var sel=null; try{ sel=e.target.selectionStart; }catch(err){}
-  renderCompanies();
-  var el=document.querySelector('[data-company="'+cid+'"][data-field="'+f+'"]');
-  if(el){ el.focus(); try{ el.setSelectionRange(sel,sel); }catch(err){} }
+  /* NO re-render while typing: only the numbers around the field update,
+     the input itself and its cursor are left completely alone. */
+  coUpdateLive(cid);
 });
 document.getElementById("companyList").addEventListener("change",function(e){
   var cid=e.target.getAttribute("data-company"), f=e.target.getAttribute("data-field");
@@ -1382,7 +1406,7 @@ document.getElementById("companyList").addEventListener("change",function(e){
   var d=coDraft(cid); d[f]=e.target.value;
   companyDrafts[coDraftKey(cid)]=d;
   if(companyLastSaved===coDraftKey(cid)) companyLastSaved=null;
-  renderCompanies();
+  coUpdateLive(cid);
 });
 document.getElementById("companyList").addEventListener("click",function(e){
   var tog=e.target.closest("[data-cotoggle]"), sv=e.target.closest("[data-cosave]"),
@@ -1444,6 +1468,41 @@ document.getElementById("addCompanyBtn").addEventListener("click",function(){
 
 document.getElementById("khataTabJoma").addEventListener("click",function(){ khataKind="joma"; khataForm=null; renderBaki(); });
 document.getElementById("khataTabBaki").addEventListener("click",function(){ khataKind="baki"; khataForm=null; renderBaki(); });
+/* ---- amount fields everywhere: select-all on focus, digits/./, only,
+   normalise on blur. Capture phase so cleaning runs before other handlers. ---- */
+document.addEventListener("focusin",function(e){
+  if(e.target.classList&&e.target.classList.contains("amt")&&e.target.value){
+    var el=e.target; setTimeout(function(){ if(document.activeElement===el){ try{el.select();}catch(err){} } },0);
+  }
+});
+document.addEventListener("input",function(e){
+  var el=e.target;
+  if(!el.classList||!el.classList.contains("amt")) return;
+  var v=el.value, cur=null; try{ cur=el.selectionStart; }catch(err){}
+  var out="",seenSep=false;
+  for(var i=0;i<v.length;i++){ var ch=v[i];
+    if(ch>="0"&&ch<="9") out+=ch;
+    else if(ch>="০"&&ch<="৯") out+="০১২৩৪৫৬৭৮৯".indexOf(ch);
+    else if((ch==="."||ch===",")&&!seenSep){ out+=ch; seenSep=true; }
+  }
+  if(out!==v){ var kept=0;
+    if(cur!==null){ var s2=false;
+      for(var j=0;j<Math.min(cur,v.length);j++){ var c2=v[j];
+        if((c2>="0"&&c2<="9")||(c2>="০"&&c2<="৯")) kept++;
+        else if((c2==="."||c2===",")&&!s2){ kept++; s2=true; } } }
+    el.value=out;
+    try{ el.setSelectionRange(cur===null?out.length:kept,cur===null?out.length:kept); }catch(err){}
+  }
+},true);
+document.addEventListener("focusout",function(e){
+  var el=e.target;
+  if(!el.classList||!el.classList.contains("amt")) return;
+  var raw=(el.value||"").trim();
+  el.value=raw===""?"":String(r2(n(raw))); /* 005 -> 5, 5,50 -> 5.5, empty stays empty */
+  var cid=el.getAttribute("data-company"), f=el.getAttribute("data-field");
+  if(cid&&f){ var d=coDraft(cid); d[f]=el.value; companyDrafts[coDraftKey(cid)]=d; coUpdateLive(cid); }
+  else if(el.id==="openingCash"||el.id==="countedCash"||el.id==="cashIn"||el.id==="cashOut"){ renderTiles(); renderCash(); }
+});
 document.getElementById("khataSearch").addEventListener("input",function(e){
   khataF().query=e.target.value; renderBaki();
   var el=document.getElementById("khataSearch");
