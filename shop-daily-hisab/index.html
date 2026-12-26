@@ -176,7 +176,7 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
 .co-names{margin-top:4px}
 .co-names summary{font-size:14px}
 .co-namegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:8px;margin-top:10px}
-.co-setup{margin-top:12px;background:#fff8e6;border:1px dashed #d97706;border-radius:12px;padding:12px}.co-setup h4{margin:0 0 4px;font-size:15px}.co-setup .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}@media(max-width:640px){.co-setup .row{grid-template-columns:1fr}}
+.co-setup-toggle{margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.co-setup-toggle .btn{min-height:38px;padding:7px 12px;font-size:14px}.co-setup-hint{font-size:13px;color:var(--amber);font-weight:700}.co-setup{margin-top:10px;background:#fff8e6;border:1px dashed #d97706;border-radius:12px;padding:12px}.co-setup h4{margin:0 0 4px;font-size:15px}.co-setup .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}@media(max-width:640px){.co-setup .row{grid-template-columns:1fr}}
 .co-namerow{display:grid;grid-template-columns:1fr 110px auto;gap:6px;align-items:center}.co-namerow input{min-width:0}
 .co-namegrid input{min-height:38px;padding:6px 9px;font-size:14.5px}
 .co-addrow{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
@@ -709,7 +709,7 @@ function setVal(id,val,placeholder){
 
 /* Company tab: collapsed rows, explicit Save, top summary boxes,
    bottom day/month history with filter. Drafts are NOT saved until Save. */
-var companyOpenId=null, companyDrafts={}, companyLastSaved=null;
+var companyOpenId=null, companyDrafts={}, companyLastSaved=null, companySetupOpenId=null;
 var companyHist={month:"",company:"",from:"",to:""};
 function coDraftKey(cid){ return currentDate+"|"+cid; }
 function coCompany(cid){ return state.companies.filter(function(c){return c.id===cid;})[0]; }
@@ -817,6 +817,8 @@ function renderCompanies(){
         return '<div class="stat"><span>'+label+'</span><input type="text" inputmode="decimal" autocomplete="off" class="amt" '+((locked&&key!=="limit")?"disabled":"")+
           ' data-company="'+c.id+'" data-field="'+key+'" value="'+esc(d[key])+'" placeholder="€"></div>';
       }
+      var setupOpen=companySetupOpenId===c.id;
+      var setupHint=(!c.openingFrom&&!(p.baseLimit>0))?'<span class="co-setup-hint">setup করা নাই — দরকার হলে খুলুন</span>':"";
       var savedChip='<span class="co-saved'+((!dirty&&companyLastSaved===coDraftKey(c.id))?"":" hidden")+'" data-cosaved="'+c.id+'">✓ Save হয়েছে</span>';
       var body='<div class="co-body"><div style="height:12px"></div><div class="simple-company">'+
         '<div class="stat"><span data-coprevlabel="'+c.id+'">১ · '+prevLabel+'</span><b class="num" data-coprev="'+c.id+'">'+fmt(Math.abs(draftPrev))+'</b></div>'+
@@ -828,7 +830,8 @@ function renderCompanies(){
           '<span style="margin:4px 0 0" data-colimitnone="'+c.id+'"'+(n(d.limit)>0?' class="hidden"':"")+'>limit বসানো নাই — নিচে কোম্পানির নামের section-এ বসান</span>'+
           (n(d.limit)>0?'<span style="margin:4px 0 0">Default limit '+fmt(n(d.limit))+' (নিচে বদলানো যাবে)</span>':"")+'</div>'+
         '</div>'+
-        '<div class="co-setup"><h4>🛠️ প্রথমবার setup — আজ থেকে হিসাব শুরু</h4>'+
+        '<div class="co-setup-toggle"><button type="button" class="btn" data-cosetuptoggle="'+c.id+'" aria-expanded="'+setupOpen+'">🛠️ প্রথমবার setup '+(setupOpen?"▾":"▸")+'</button>'+(setupOpen?"":setupHint)+'</div>'+
+        '<div class="co-setup'+(setupOpen?"":" hidden")+'"><h4>🛠️ প্রথমবার setup — আজ থেকে হিসাব শুরু</h4>'+
         '<p class="muted small" style="margin:0">আগের দিনের হিসাব নাই। প্রথমবার নিচে কোম্পানির নামের section-এ <b>Default limit</b> বসান, আর এখন কোম্পানির কাছে বাকি/বেশি কিছু থাকলে নিচে <b>শুরুর বাকি/বেশি</b> বসান (না থাকলে ০)। তারপর 💾 Save চাপুন — বাকি limit এই limit আর শুরুর হিসাব থেকেই বের হবে।</p>'+
         '<div class="row"><div><label>শুরুর বাকি / বেশি (€)</label>'+
         '<input type="text" inputmode="decimal" autocomplete="off" class="amt" data-company="'+c.id+'" data-field="openingAmount" value="'+esc(d.openingAmount)+'" placeholder="€"></div>'+
@@ -1410,18 +1413,21 @@ document.getElementById("companyList").addEventListener("change",function(e){
 });
 document.getElementById("companyList").addEventListener("click",function(e){
   var tog=e.target.closest("[data-cotoggle]"), sv=e.target.closest("[data-cosave]"),
-      cn=e.target.closest("[data-cocancel]");
-  if(sv){ if(coSaveCompany(sv.getAttribute("data-cosave"))) renderAll(); return; }
-  if(cn){ delete companyDrafts[coDraftKey(cn.getAttribute("data-cocancel"))]; renderCompanies(); return; }
+      cn=e.target.closest("[data-cocancel]"), st=e.target.closest("[data-cosetuptoggle]");
+  if(st){ var sid=st.getAttribute("data-cosetuptoggle");
+    companySetupOpenId=(companySetupOpenId===sid)?null:sid; renderCompanies(); return; }
+  if(sv){ if(coSaveCompany(sv.getAttribute("data-cosave"))){ companySetupOpenId=null; renderAll(); } return; }
+  if(cn){ delete companyDrafts[coDraftKey(cn.getAttribute("data-cocancel"))]; companySetupOpenId=null; renderCompanies(); return; }
   if(e.target.id==="companySaveAllBtn"){
     var nSaved=0;
     state.companies.forEach(function(c){ if(coDirty(c.id)&&coSaveCompany(c.id)) nSaved++; });
-    if(nSaved) renderAll();
+    if(nSaved){ companySetupOpenId=null; renderAll(); }
     return;
   }
   if(tog){
     var id=tog.getAttribute("data-cotoggle");
     companyOpenId=(companyOpenId===id)?null:id;
+    if(companyOpenId!==id) companySetupOpenId=null;
     renderCompanies();
   }
 });
@@ -1980,7 +1986,7 @@ var D={
 "কোম্পানি হিসাব":"Company Accounts","আগের বাকি/বেশি নিজে নিজে আসবে। শুধু আজ কত credit কাজ করলেন আর আজ কত pay করলেন বসান।":"Previous remaining/excess comes automatically. Just enter today's credit work and today's payment.",
 "আগের দিনের বাকি":"Previous day remaining","আগের দিনের বেশি দেওয়া":"Previous day excess paid","আজ কত credit কাজ করলাম":"Credit work today","আজ কত pay করলাম":"Paid today","বেশি দিলাম":"Excess paid","সব clear":"All clear","কোম্পানির নাম":"Company name","শুধু কোম্পানির নাম বদলানো যাবে, নতুন কোম্পানি যোগ করা যাবে।":"Only company names can be changed; new companies can be added.","কোম্পানির মোট বাকি রইলো":"Total company remaining","মোট বেশি দিলাম":"Total excess paid","আজ কোম্পানির credit কাজ (ক্যাশে ঢুকলো)":"Company credit work today (entered cash)","আজ কোম্পানিকে pay করলাম (ক্যাশ থেকে গেল)":"Paid company today (left cash)","আজ কোম্পানির credit কাজ":"Company credit work today","আজ কোম্পানিকে pay করলাম":"Paid company today","আগের বাকি/বেশি":"Previous remaining/excess","আজ credit কাজ":"Credit work today","আজ pay":"Paid today","মাসে credit কাজ":"Credit work this month","মাসে pay":"Paid this month","বেশি দিলাম*":"Excess paid*","credit কাজ":"Credit work","জমা/বাকি নেট":"Deposit/credit net","নতুন কোম্পানি যোগ হলো, নাম বসান":"New company added; enter the name","Company tab-এ আজ কত credit কাজ করলেন সেটা ক্যাশে ঢুকেছে ধরা হয়, আর আজ কত pay করলেন সেটা ক্যাশ থেকে বের হয়েছে ধরা হয়। জমা নিলে ক্যাশ বাড়ে, জমার cash ফেরত দিলে কমে, বাকি দিলে ক্যাশ কমে, বাকি ফেরত পেলে বাড়ে।":"Today's credit work in the Company tab counts as cash in, and today's payment counts as cash out. Taking a deposit raises cash, returning deposit cash lowers it, giving credit lowers cash, credit repaid raises it.","বন্ধ করলে কালকের আগের বাকি/বেশি আর opening cash এই closing থেকে আসবে।":"Closing makes tomorrow's previous remaining/excess and opening cash come from this closing.",
 "কোম্পানিগুলো মোট পাবে":"Companies will receive in total","সব কোম্পানির বাকি মিলিয়ে":"All companies' remaining together","আমি মোট পাবো":"I will receive in total","বেশি দেওয়া মিলিয়ে":"Excess paid together","আজ credit কাজ মোট":"Credit work today, total","আজ pay করলাম মোট":"Paid today, total","কোম্পানির নামে click করে হিসাব খুলুন, লিখে":"Click a company name to open its accounts, write and press","Save চাপুন। Save না চাপলে হিসাব জমা হবে না।":"Save. Without pressing Save, accounts are not stored.","Save হয়নি এমন হিসাব আছে":"There are unsaved accounts","সব Save করুন":"Save All","Save হয়নি":"Not saved","Save করুন":"Save","Save করলে":"after Save","Save হয়েছে":"Saved","বাতিল (আগেরটায় ফেরত)":"Cancel (back to previous)","Summary — দিন / মাসের হিসাব":"Summary — day / month accounts","তারিখ থেকে":"Date from","তারিখ পর্যন্ত":"Date to","সব কোম্পানি":"All companies","তারিখ দিলে ওই range, না দিলে বাছা মাসের হিসাব দেখাবে।":"With dates it shows that range; without, the chosen month.","মাস / range-এর মোট":"Month / range total","credit কাজ মোট":"Credit work total","pay মোট":"Paid total","সব মিলিয়ে":"All together","দিন অনুযায়ী save করা হিসাব":"Saved accounts by day","ওই দিন শেষে":"At that day's end","এই filter-এ save করা কোনো হিসাব নেই।":"No saved accounts in this filter.","কোম্পানির নাম বদল / নতুন কোম্পানি যোগ":"Rename company / add new company","নতুন কোম্পানির নাম লিখুন":"Write the new company name","নতুন কোম্পানি যোগ করুন":"Add New Company","আগে নতুন কোম্পানির নাম লিখুন":"Write the new company name first","নতুন কোম্পানি যোগ হলো —":"New company added —","বাকি":"remaining","বেশি":"excess",
-"বাকি limit মোট":"Remaining limit, total","টা কোম্পানির limit বসানো আছে":"companies have a limit set","কোনো কোম্পানির limit বসানো নাই":"No company limit set","Default limit বসানো নাই — খুলে বসান":"No default limit set — open to set it","বাকি limit":"Remaining limit","Default limit (by default কত থাকবে)":"Default limit (usual limit)","এখন বাকি limit আছে":"Remaining limit now","limit বসানো নাই — নিচে কোম্পানির নামের section-এ বসান":"no limit set — set it in the company name section below","নিচে বদলানো যাবে":"change it below","নিচে কোম্পানির নামের section-এ":"in the company name section below","limit বসানো নাই":"no limit set","নাম লিখলেই বদলে যাবে। Default limit লিখে পাশের Save চাপুন — বাকি limit = default limit − বাকি রইলো, বেশি দিলে default limit + বেশি।":"Name changes as you type. Write the default limit and press Save beside it — remaining limit = default limit − remaining owed; if excess paid, default limit + excess.","কোম্পানির নাম / default limit বদল / নতুন কোম্পানি যোগ":"Rename company / default limit / add new company","Default limit Save হয়েছে":"Default limit saved","প্রথমবার setup — আজ থেকে হিসাব শুরু":"First-time setup — accounts start today","আগের দিনের হিসাব নাই। প্রথমবার উপরে":"No previous-day accounts. First set the","বসান, আর এখন কোম্পানির কাছে বাকি/বেশি কিছু থাকলে নিচে":"above, and if anything is owed/excess with the company now, set the","শুরুর বাকি/বেশি":"opening owed/excess","বসান (না থাকলে ০)। তারপর":"below (0 if none). Then press","Save চাপুন — বাকি limit এই limit আর শুরুর হিসাব থেকেই বের হবে।":"Save — remaining limit comes from this limit and the opening balance.","শুরুর বাকি / বেশি (€)":"Opening owed / excess (€)","এটা বাকি না বেশি?":"Is it owed or excess?","বাকি — কোম্পানি পাবে":"Owed — company will receive","বেশি দেওয়া — আমি পাবো":"Excess paid — I will receive","Setup শুরু:":"Setup started:","শুরুর বাকি (setup)":"Opening owed (setup)","শুরুর বেশি দেওয়া (setup)":"Opening excess (setup)","শুরুর":"Opening","খুলে setup করুন":"open to set up","আজ জমা নিলাম":"taken today","জমা আছে":"deposit held","আজ":"Today","খুলুন":"Unlock","ভাষা":"Language","নোট":"Note"
+"বাকি limit মোট":"Remaining limit, total","টা কোম্পানির limit বসানো আছে":"companies have a limit set","কোনো কোম্পানির limit বসানো নাই":"No company limit set","Default limit বসানো নাই — খুলে বসান":"No default limit set — open to set it","বাকি limit":"Remaining limit","Default limit (by default কত থাকবে)":"Default limit (usual limit)","এখন বাকি limit আছে":"Remaining limit now","limit বসানো নাই — নিচে কোম্পানির নামের section-এ বসান":"no limit set — set it in the company name section below","নিচে বদলানো যাবে":"change it below","নিচে কোম্পানির নামের section-এ":"in the company name section below","limit বসানো নাই":"no limit set","নাম লিখলেই বদলে যাবে। Default limit লিখে পাশের Save চাপুন — বাকি limit = default limit − বাকি রইলো, বেশি দিলে default limit + বেশি।":"Name changes as you type. Write the default limit and press Save beside it — remaining limit = default limit − remaining owed; if excess paid, default limit + excess.","কোম্পানির নাম / default limit বদল / নতুন কোম্পানি যোগ":"Rename company / default limit / add new company","Default limit Save হয়েছে":"Default limit saved","প্রথমবার setup — আজ থেকে হিসাব শুরু":"First-time setup — accounts start today","প্রথমবার setup":"First-time setup","setup করা নাই — দরকার হলে খুলুন":"not set up — open if needed","আগের দিনের হিসাব নাই। প্রথমবার উপরে":"No previous-day accounts. First set the","বসান, আর এখন কোম্পানির কাছে বাকি/বেশি কিছু থাকলে নিচে":"above, and if anything is owed/excess with the company now, set the","শুরুর বাকি/বেশি":"opening owed/excess","বসান (না থাকলে ০)। তারপর":"below (0 if none). Then press","Save চাপুন — বাকি limit এই limit আর শুরুর হিসাব থেকেই বের হবে।":"Save — remaining limit comes from this limit and the opening balance.","শুরুর বাকি / বেশি (€)":"Opening owed / excess (€)","এটা বাকি না বেশি?":"Is it owed or excess?","বাকি — কোম্পানি পাবে":"Owed — company will receive","বেশি দেওয়া — আমি পাবো":"Excess paid — I will receive","Setup শুরু:":"Setup started:","শুরুর বাকি (setup)":"Opening owed (setup)","শুরুর বেশি দেওয়া (setup)":"Opening excess (setup)","শুরুর":"Opening","খুলে setup করুন":"open to set up","আজ জমা নিলাম":"taken today","জমা আছে":"deposit held","আজ":"Today","খুলুন":"Unlock","ভাষা":"Language","নোট":"Note"
 };
 var DIGITS={"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
 var keys=Object.keys(D).sort(function(a,b){return b.length-a.length;});
