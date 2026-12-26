@@ -334,12 +334,39 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
       <div id="khataList"></div>
     </section>
 
-    <!-- 4 MOBILE / ACCESSORIES (placeholder) -->
+    <!-- 4 MOBILE -->
     <section class="part hidden" id="part-mobile">
+      <div id="mobileSummary"></div>
       <div class="card">
-        <h2>📱 মোবাইল / অ্যাক্সেসরিজ</h2>
-        <p class="muted" style="margin-top:8px">পরে এখানে phone sale / accessories হিসাব হবে।</p>
+        <h2>📱 আজকের ফোন হিসাব</h2>
+        <div class="grid c2">
+          <div><label>আজ মোট ফোন বিক্রি (কয়টা)</label>
+            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="mbPhonesSold" placeholder="0"></div>
+          <div><label>Cash-এ ফোন বিক্রি (কয়টা)</label>
+            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="mbCashCount" placeholder="0"></div>
+          <div><label>Cash-এ ফোন বিক্রির টাকা (মেইন ক্যাশে ঢুকবে)</label>
+            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="mbCashAmount" placeholder="€"></div>
+          <div><label>Card-এ ফোন বিক্রির টাকা (ক্যাশে ঢুকবে না)</label>
+            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="mbCardAmount" placeholder="€"></div>
+          <div><label>কোন card-এ কত ঢুকলো (লিখে রাখুন)</label>
+            <input type="text" id="mbCardNote" placeholder="যেমন: Visa €500, Mastercard €300"></div>
+        </div>
+        <h3 style="margin-top:16px">🧾 দোকান খরচ / ফোন কেনা</h3>
+        <p class="muted small" style="margin-bottom:10px">বাকিতে ফোন আনলে মোট কেনার টাকা বসান, আর আজ কত দিলেন সেটা বসান — বাকি রইলো নিজে বের হবে। যেমন ১০,০০০ টাকার ফোন এনে ৭,০০০ দিলে বাকি ৩,০০০।</p>
+        <div class="grid c2">
+          <div><label>আজ ফোন কেনা মোট টাকা (বাকিতে আনা)</label>
+            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="mbBuyTotal" placeholder="€"></div>
+          <div><label>আজ খরচ / ফোন কেনায় দিলাম (ক্যাশ থেকে গেল)</label>
+            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="mbPaid" placeholder="€"></div>
+        </div>
+        <div id="mbLiveLines" style="margin-top:12px"></div>
+        <div class="co-actions">
+          <button type="button" class="btn primary" id="mbSaveBtn">💾 Save করুন</button>
+          <button type="button" class="btn" id="mbCancelBtn">বাতিল</button>
+          <span id="mbSavedMark"></span>
+        </div>
       </div>
+      <div id="mobileHistory"></div>
     </section>
 
     <!-- 5 REPORT -->
@@ -644,9 +671,22 @@ function openingFor(date){
   if(pd2.countedCash!==null && pd2.countedCash!==undefined && pd2.countedCash!=="") return {value:n(pd2.countedCash),auto:true};
   return {value:cashExpected(prev),auto:true};
 }
+function mobileOf(date){
+  var m=(day(date,false).mobile)||{};
+  return {phonesSold:n(m.phonesSold),cashCount:n(m.cashCount),cashAmount:r2(n(m.cashAmount)),
+    cardAmount:r2(n(m.cardAmount)),cardNote:m.cardNote||"",buyTotal:r2(n(m.buyTotal)),paid:r2(n(m.paid))};
+}
+function mobileBuyBalanceBefore(date){
+  var bal=0;
+  Object.keys(state.days).forEach(function(ds){ if(ds>=date) return;
+    var m=(state.days[ds]||{}).mobile; if(!m) return;
+    bal+=n(m.buyTotal)-n(m.paid); });
+  return r2(bal);
+}
+function mobileCashNet(date){ var m=mobileOf(date); return r2(m.cashAmount-m.paid); }
 function cashExpected(date){
   var d=day(date,false), net=companyDayNetCash(date), bk=bakiDayNet(date);
-  return r2(openingFor(date).value + n(d.cashIn) - n(d.cashOut) + net.net + bk.net);
+  return r2(openingFor(date).value + n(d.cashIn) - n(d.cashOut) + net.net + bk.net + mobileCashNet(date));
 }
 function isLocked(date){ return !!day(date,false).locked; }
 function audit(action,detail){ state.audit.push({at:new Date().toISOString(),date:currentDate,action:action,detail:detail||""}); }
@@ -697,7 +737,7 @@ function cashDraftDirty(){
 }
 function cashExpectedDraft(){
   var dr=cashDraftFor(), net=companyDayNetCash(currentDate), bk=bakiDayNet(currentDate);
-  return r2(openingFor(currentDate).value + n(dr.cashIn) - n(dr.cashOut) + net.net + bk.net);
+  return r2(openingFor(currentDate).value + n(dr.cashIn) - n(dr.cashOut) + net.net + bk.net + mobileCashNet(currentDate));
 }
 function renderTiles(){
   var exp=cashExpected(currentDate), d=day(currentDate,false);
@@ -706,7 +746,9 @@ function renderTiles(){
     box("work","💶 মোট ক্যাশ এখন",fmt(counted!==null?counted:exp),
       counted!==null?"গুনে পাওয়া (closing save)":"হিসাব অনুযায়ী থাকার কথা")+
     box("owed","📒 মোট বাকি পাওনা",fmt(khataOutstanding("baki")),"customer-দের কাছে পাওনা")+
-    box("mine","💰 মোট জমা আছে",fmt(khataOutstanding("joma")),"customer-দের টাকা হাতে");
+    box("mine","💰 মোট জমা আছে",fmt(khataOutstanding("joma")),"customer-দের টাকা হাতে")+
+    box("paid","💳 আজ card-এ ঢুকলো",fmt(mobileOf(currentDate).cardAmount),
+      mobileOf(currentDate).cardNote?esc(mobileOf(currentDate).cardNote):"ফোন বিক্রি, ক্যাশে না");
   state.companies.forEach(function(c){
     var p=companyPos(c,currentDate);
     if(p.balance>0) boxes+=box("owed","🏢 "+esc(c.name),fmt(p.balance),"কোম্পানি পাবে");
@@ -767,6 +809,8 @@ function renderCash(){
     (bk.jomaSent?line("জমা থেকে send হলো (ক্যাশ কাটে না, Company tab-এ হিসাব)", fmt(bk.jomaSent)):"") +
     line("− কাস্টমার বাকি দিলাম (ক্যাশ থেকে গেল)", fmt(-bk.bakiGiven)) +
     line("＋ বাকি ফেরত পেলাম (ক্যাশে ঢুকলো)", fmt(bk.bakiRepaid)) +
+    line("＋ ফোন বিক্রি cash (মেইন ক্যাশে ঢুকলো)", fmt(mobileOf(currentDate).cashAmount)) +
+    line("− দোকান খরচ / ফোন কেনায় দিলাম", fmt(-mobileOf(currentDate).paid)) +
     line("＋ অন্য ক্যাশ ঢুকেছে", fmt(n(d.cashIn))) +
     line("− অন্য ক্যাশ বের হয়েছে", fmt(-n(d.cashOut))) +
     '<div class="rowline total"><span>রাতে ক্যাশ থাকার কথা</span><span class="num">'+fmt(exp)+"</span></div>";
@@ -1384,6 +1428,85 @@ function khataSheetHtml(kind){
 
 function monthOf(date){ return date.slice(0,7); }
 
+var mbDraft=null, mbLastSavedDate=null, mbHist={month:"",from:"",to:""};
+var MB_FIELDS=[["mbPhonesSold","phonesSold"],["mbCashCount","cashCount"],["mbCashAmount","cashAmount"],
+  ["mbCardAmount","cardAmount"],["mbCardNote","cardNote"],["mbBuyTotal","buyTotal"],["mbPaid","paid"]];
+function mbDraftFor(){
+  if(mbDraft && mbDraft.date===currentDate) return mbDraft;
+  var m=mobileOf(currentDate);
+  mbDraft={date:currentDate,phonesSold:m.phonesSold||"",cashCount:m.cashCount||"",
+    cashAmount:m.cashAmount||"",cardAmount:m.cardAmount||"",cardNote:m.cardNote||"",
+    buyTotal:m.buyTotal||"",paid:m.paid||""};
+  return mbDraft;
+}
+function mbDirty(){
+  var dr=mbDraftFor(), m=mobileOf(currentDate);
+  return n(dr.phonesSold)!==m.phonesSold||n(dr.cashCount)!==m.cashCount||
+    r2(n(dr.cashAmount))!==m.cashAmount||r2(n(dr.cardAmount))!==m.cardAmount||
+    (dr.cardNote||"")!==m.cardNote||r2(n(dr.buyTotal))!==m.buyTotal||r2(n(dr.paid))!==m.paid;
+}
+function mbBuyBalanceDraft(){
+  var dr=mbDraftFor();
+  return r2(mobileBuyBalanceBefore(currentDate)+n(dr.buyTotal)-n(dr.paid));
+}
+function renderMobile(){
+  var m=mobileOf(currentDate), dr=mbDraftFor(), bal=mbBuyBalanceDraft();
+  var boxes=
+    box("work","📱 আজ ফোন বিক্রি",String(n(dr.phonesSold)||0)+" টা","cash "+(n(dr.cashCount)||0)+" টা")+
+    box("work","💶 ফোন cash টাকা",fmt(n(dr.cashAmount)),"মেইন ক্যাশে ঢুকবে")+
+    box("paid","💳 ফোন card টাকা",fmt(n(dr.cardAmount)),dr.cardNote?esc(dr.cardNote):"ক্যাশে ঢুকবে না")+
+    (bal>=0?box("owed","🧾 ফোন কেনার বাকি রইলো",fmt(bal),"দোকান খরচ/কেনা")
+           :box("mine","🧾 বেশি দিলাম / advance",fmt(-bal),"দোকান খরচ/কেনা"));
+  document.getElementById("mobileSummary").innerHTML='<div class="cash-boxes">'+boxes+"</div>";
+  MB_FIELDS.forEach(function(pair){
+    var el=document.getElementById(pair[0]); if(!el) return;
+    if(document.activeElement!==el) el.value=dr[pair[1]];
+    el.disabled=isLocked(currentDate);
+  });
+  document.getElementById("mbSaveBtn").disabled=isLocked(currentDate);
+  var prev=mobileBuyBalanceBefore(currentDate);
+  document.getElementById("mbLiveLines").innerHTML=
+    line("আগের ফোন কেনার বাকি",fmt(prev))+
+    line("＋ আজ ফোন কেনা",fmt(n(dr.buyTotal)))+
+    line("− আজ দিলাম",fmt(-n(dr.paid)))+
+    '<div class="rowline total"><span>'+(bal>=0?"বাকি রইলো":"বেশি দিলাম")+'</span><span class="num">'+fmt(Math.abs(bal))+"</span></div>";
+  document.getElementById("mbSavedMark").innerHTML=mbDirty()?'<span class="co-unsaved">● Save হয়নি</span>'
+    :(mbLastSavedDate===currentDate?'<span class="co-saved">✓ Save হয়েছে</span>':"");
+  renderMobileHistory();
+  function box(cls,t,v,sub){ return '<div class="co-box '+cls+'"><div class="t">'+t+'</div><div class="v num">'+v+'</div><div class="s">'+sub+"</div></div>"; }
+  function line(a,b){ return '<div class="rowline"><span>'+a+'</span><span class="num">'+b+"</span></div>"; }
+}
+function renderMobileHistory(){
+  var el=document.getElementById("mobileHistory"); if(!el) return;
+  var dates=Object.keys(state.days).filter(function(ds){
+    var m=(state.days[ds]||{}).mobile; if(!m) return false;
+    if(mbHist.month && monthOf(ds)!==mbHist.month) return false;
+    if(mbHist.from && ds<mbHist.from) return false;
+    if(mbHist.to && ds>mbHist.to) return false;
+    return true;
+  }).sort();
+  var t={sold:0,cashCount:0,cash:0,card:0,buy:0,paid:0};
+  var rows=dates.map(function(ds){ var m=mobileOf(ds);
+    t.sold+=m.phonesSold;t.cashCount+=m.cashCount;t.cash+=m.cashAmount;t.card+=m.cardAmount;t.buy+=m.buyTotal;t.paid+=m.paid;
+    var bal=r2(mobileBuyBalanceBefore(ds)+m.buyTotal-m.paid);
+    return "<tr><td>"+ds+'</td><td class="num">'+m.phonesSold+'</td><td class="num">'+m.cashCount+
+      '</td><td class="num">'+fmt(m.cashAmount)+'</td><td class="num">'+fmt(m.cardAmount)+
+      '</td><td class="num">'+fmt(m.buyTotal)+'</td><td class="num">'+fmt(m.paid)+
+      '</td><td class="num">'+(bal>=0?fmt(bal):"বেশি "+fmt(-bal))+"</td></tr>";
+  }).join("");
+  el.innerHTML='<div class="card"><h2>📊 ফোন হিসাব summary (দিন / মাস)</h2>'+
+    '<div class="co-hist-filters" style="grid-template-columns:repeat(3,1fr)">'+
+    '<div><label>মাস বাছুন</label><input type="month" id="mbHistMonth" value="'+mbHist.month+'"></div>'+
+    '<div><label>তারিখ থেকে</label><input type="date" id="mbHistFrom" value="'+mbHist.from+'"></div>'+
+    '<div><label>তারিখ পর্যন্ত</label><input type="date" id="mbHistTo" value="'+mbHist.to+'"></div></div>'+
+    '<button type="button" class="btn small" id="mbHistClear">Filter মুছুন</button>'+
+    '<div style="overflow-x:auto;margin-top:12px"><table><tr><th>তারিখ</th><th>ফোন বিক্রি</th><th>Cash ফোন</th><th>Cash টাকা</th><th>Card টাকা</th><th>ফোন কেনা</th><th>দিলাম</th><th>বাকি রইলো</th></tr>'+
+    (rows||'<tr><td colspan="8" class="muted">এই filter-এ save করা কোনো হিসাব নেই।</td></tr>')+
+    '<tr><td><b>মোট</b></td><td class="num"><b>'+t.sold+'</b></td><td class="num"><b>'+t.cashCount+
+    '</b></td><td class="num"><b>'+fmt(t.cash)+'</b></td><td class="num"><b>'+fmt(t.card)+
+    '</b></td><td class="num"><b>'+fmt(t.buy)+'</b></td><td class="num"><b>'+fmt(t.paid)+'</b></td><td></td></tr>'+
+    "</table></div></div>";
+}
 function renderReport(){
   var m=document.getElementById("monthInput").value || monthOf(currentDate);
   var net=companyDayNetCash(currentDate), d=day(currentDate,false), exp=cashExpected(currentDate), bk=bakiDayNet(currentDate);
@@ -1395,6 +1518,8 @@ function renderReport(){
     line("জমা নিলাম / cash ফেরত / send হলো",fmt(bk.jomaIn)+" / "+fmt(-bk.jomaCashBack)+" / "+fmt(bk.jomaSent))+
     line("বাকি দিলাম / ফেরত পেলাম",fmt(-bk.bakiGiven)+" / "+fmt(bk.bakiRepaid))+
     line("এখন মোট জমা আছে / মোট বাকি পাওনা",fmt(khataOutstanding("joma"))+" / "+fmt(khataOutstanding("baki")))+
+    line("ফোন বিক্রি cash / card",fmt(mobileOf(currentDate).cashAmount)+" / "+fmt(mobileOf(currentDate).cardAmount))+
+    line("দোকান খরচ / ফোন কেনায় দিলাম",fmt(-mobileOf(currentDate).paid))+
     line("অন্য ঢুকেছে / বের হয়েছে",fmt(n(d.cashIn))+" / "+fmt(-n(d.cashOut)))+
     line("রাতে ক্যাশ থাকার কথা",fmt(exp))+
     line("রাতে গুনে পাওয়া",(d.countedCash===null||d.countedCash===undefined||d.countedCash==="")?"—":fmt(n(d.countedCash)))+"</div>";
@@ -1446,7 +1571,7 @@ function renderAll(){
   document.querySelectorAll("[data-part]").forEach(function(b){
     b.classList.toggle("active",b.getAttribute("data-part")===currentPart); });
   var di=document.getElementById("dateInput"); if(di.value!==currentDate) di.value=currentDate;
-  renderLockBar(); renderTiles(); renderCash(); renderCompanies(); renderBaki(); renderReport();
+  renderLockBar(); renderTiles(); renderCash(); renderCompanies(); renderBaki(); renderMobile(); renderReport();
   document.getElementById("lockNowBtn").classList.toggle("hidden",!state.pinHash);
   var rpw=document.getElementById("resetPinWrap"); if(rpw) rpw.classList.toggle("hidden",!state.pinHash);
   if(window.IBA5Sync) window.IBA5Sync.renderStatus();
@@ -1468,10 +1593,10 @@ function softRender(){ var a=document.activeElement;
 document.querySelectorAll("[data-part]").forEach(function(b){
   b.addEventListener("click",function(){ currentPart=b.getAttribute("data-part"); renderAll(); try{window.scrollTo(0,0);}catch(e){} });
 });
-document.getElementById("dateInput").addEventListener("change",function(e){ if(e.target.value){ currentDate=e.target.value; cashDraft=null; closingOpen=false; renderAll(); }});
-document.getElementById("prevDayBtn").addEventListener("click",function(){ currentDate=shiftDate(currentDate,-1); cashDraft=null; closingOpen=false; renderAll(); });
-document.getElementById("nextDayBtn").addEventListener("click",function(){ currentDate=shiftDate(currentDate,1); cashDraft=null; closingOpen=false; renderAll(); });
-document.getElementById("todayBtn").addEventListener("click",function(){ currentDate=todayStr(); cashDraft=null; closingOpen=false; renderAll(); });
+document.getElementById("dateInput").addEventListener("change",function(e){ if(e.target.value){ currentDate=e.target.value; cashDraft=null; closingOpen=false; mbDraft=null; renderAll(); }});
+document.getElementById("prevDayBtn").addEventListener("click",function(){ currentDate=shiftDate(currentDate,-1); cashDraft=null; closingOpen=false; mbDraft=null; renderAll(); });
+document.getElementById("nextDayBtn").addEventListener("click",function(){ currentDate=shiftDate(currentDate,1); cashDraft=null; closingOpen=false; mbDraft=null; renderAll(); });
+document.getElementById("todayBtn").addEventListener("click",function(){ currentDate=todayStr(); cashDraft=null; closingOpen=false; mbDraft=null; renderAll(); });
 document.getElementById("monthInput").addEventListener("change",renderReport);
 document.getElementById("printBtn").addEventListener("click",function(){
   renderReport();
@@ -1503,6 +1628,40 @@ document.getElementById("closingSaveBtn").addEventListener("click",function(){
   audit("cash-closing",currentDate+" counted="+(d.countedCash===null?"":d.countedCash));
   cashLastSavedDate=currentDate; save(); renderAll();
   toast("✓ Closing Save হয়েছে");
+});
+MB_FIELDS.forEach(function(pair){
+  document.getElementById(pair[0]).addEventListener("input",function(e){
+    if(isLocked(currentDate)){ toast("দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); renderAll(); return; }
+    mbDraftFor()[pair[1]]=e.target.value;
+    if(mbLastSavedDate===currentDate) mbLastSavedDate=null;
+    /* summary boxes + baki line update, focused input untouched */
+    var active=document.activeElement, val=active?active.value:null;
+    renderMobile();
+    if(active && document.activeElement!==active){ active.focus(); }
+  });
+});
+document.getElementById("mbSaveBtn").addEventListener("click",function(){
+  if(isLocked(currentDate)){ toast("দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
+  var dr=mbDraftFor(), d=day(currentDate,true);
+  d.mobile={phonesSold:n(dr.phonesSold),cashCount:n(dr.cashCount),cashAmount:r2(n(dr.cashAmount)),
+    cardAmount:r2(n(dr.cardAmount)),cardNote:(dr.cardNote||"").trim(),buyTotal:r2(n(dr.buyTotal)),paid:r2(n(dr.paid))};
+  audit("mobile",currentDate+" sold="+d.mobile.phonesSold+" cash="+d.mobile.cashAmount+" card="+d.mobile.cardAmount);
+  mbLastSavedDate=currentDate; save(); renderAll();
+  toast("✓ ফোন হিসাব Save হয়েছে");
+});
+document.getElementById("mbCancelBtn").addEventListener("click",function(){
+  mbDraft=null; renderMobile();
+});
+document.getElementById("mobileHistory").addEventListener("change",function(e){
+  if(e.target.id==="mbHistMonth"){ mbHist.month=e.target.value; mbHist.from=""; mbHist.to=""; }
+  else if(e.target.id==="mbHistFrom") mbHist.from=e.target.value;
+  else if(e.target.id==="mbHistTo") mbHist.to=e.target.value;
+  else return;
+  renderMobileHistory();
+});
+document.getElementById("mobileHistory").addEventListener("click",function(e){
+  if(e.target.id!=="mbHistClear") return;
+  mbHist={month:"",from:"",to:""}; renderMobileHistory();
 });
 document.getElementById("companyList").addEventListener("input",function(e){
   var cid=e.target.getAttribute("data-company"), f=e.target.getAttribute("data-field");
@@ -1622,6 +1781,8 @@ document.addEventListener("focusout",function(e){
   var cid=el.getAttribute("data-company"), f=el.getAttribute("data-field");
   if(cid&&f){ var d=coDraft(cid); d[f]=el.value; companyDrafts[coDraftKey(cid)]=d; coUpdateLive(cid); }
   else if(el.id==="countedCash"||el.id==="cashIn"||el.id==="cashOut"){ cashDraftFor()[el.id]=el.value; renderClosingDiff(); }
+  else if(el.id.indexOf("mb")===0){ var mp=MB_FIELDS.filter(function(x){return x[0]===el.id;})[0];
+    if(mp){ mbDraftFor()[mp[1]]=el.value; renderMobile(); } }
 });
 document.getElementById("khataSearch").addEventListener("input",function(e){
   khataF().query=e.target.value; renderBaki();
@@ -1996,6 +2157,24 @@ var D={
 "দিন বন্ধ করবেন? Closing snapshot জমা হবে, পরে বদলাতে কারণ লিখে খুলতে হবে।":"Close the day? A closing snapshot will be saved; changing later needs unlocking with a reason.",
 "দিন বন্ধ হলো, closing snapshot জমা হয়েছে":"Day closed, closing snapshot saved","দিন খোলার কারণ লিখুন:":"Write the reason for unlocking:",
 "দিন খোলা হলো, কারণ audit-এ রইলো":"Day unlocked, reason kept in audit",
+"আজকের ফোন হিসাব":"Today's phone accounts","আজ মোট ফোন বিক্রি (কয়টা)":"Total phones sold today (count)",
+"Cash-এ ফোন বিক্রি (কয়টা)":"Phones sold for cash (count)","Cash-এ ফোন বিক্রির টাকা (মেইন ক্যাশে ঢুকবে)":"Phone cash sales amount (enters main cash)",
+"Card-এ ফোন বিক্রির টাকা (ক্যাশে ঢুকবে না)":"Phone card sales amount (does not enter cash)",
+"কোন card-এ কত ঢুকলো (লিখে রাখুন)":"Which card got how much (write it down)","যেমন: Visa €500, Mastercard €300":"e.g. Visa €500, Mastercard €300",
+"দোকান খরচ / ফোন কেনা":"Shop expenses / phone buying",
+"বাকিতে ফোন আনলে মোট কেনার টাকা বসান, আর আজ কত দিলেন সেটা বসান — বাকি রইলো নিজে বের হবে। যেমন ১০,০০০ টাকার ফোন এনে ৭,০০০ দিলে বাকি ৩,০০০।":"If phones are bought on credit, enter the total buying amount and how much you paid today — the remaining balance comes out itself. E.g. phones worth 10,000 brought in, 7,000 paid, 3,000 remains.",
+"আজ ফোন কেনা মোট টাকা (বাকিতে আনা)":"Phones bought today, total (on credit)",
+"আজ খরচ / ফোন কেনায় দিলাম (ক্যাশ থেকে গেল)":"Paid today for expenses / phone buying (left cash)",
+"আজ ফোন বিক্রি":"Phones sold today","টা":"pcs","cash ":"cash ","ফোন cash টাকা":"Phone cash amount","মেইন ক্যাশে ঢুকবে":"Enters main cash",
+"ফোন card টাকা":"Phone card amount","ক্যাশে ঢুকবে না":"Does not enter cash","ফোন কেনার বাকি রইলো":"Phone buying balance remaining",
+"বেশি দিলাম / advance":"Paid extra / advance","দোকান খরচ/কেনা":"Shop expenses/buying",
+"আগের ফোন কেনার বাকি":"Previous phone-buying balance","আজ ফোন কেনা":"Phones bought today","আজ দিলাম":"Paid today",
+"ফোন হিসাব Save হয়েছে":"Phone accounts saved","ফোন হিসাব summary (দিন / মাস)":"Phone accounts summary (day / month)",
+"ফোন বিক্রি":"Phones sold","Cash ফোন":"Cash phones","Cash টাকা":"Cash amount","Card টাকা":"Card amount","ফোন কেনা":"Phones bought","দিলাম":"Paid",
+"আজ card-এ ঢুকলো":"Card received today","ফোন বিক্রি, ক্যাশে না":"Phone sales, not in cash",
+"ফোন বিক্রি cash (মেইন ক্যাশে ঢুকলো)":"Phone cash sales (entered main cash)",
+"দোকান খরচ / ফোন কেনায় দিলাম":"Paid for shop expenses / phone buying",
+"ফোন বিক্রি cash / card":"Phone sales cash / card",
 "মোট ক্যাশ এখন":"Total cash now","গুনে পাওয়া (closing save)":"Counted (closing saved)","হিসাব অনুযায়ী থাকার কথা":"Expected by accounts",
 "মোট বাকি পাওনা":"Total credit receivable","customer-দের কাছে পাওনা":"Owed by customers","মোট জমা আছে":"Total deposits held",
 "customer-দের টাকা হাতে":"Customers' money in hand","কোম্পানি পাবে":"Company will get","আমি পাবো (বেশি দিলাম)":"I will get (paid extra)","সব clear":"All clear",
