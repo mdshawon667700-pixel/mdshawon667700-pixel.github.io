@@ -192,6 +192,11 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
 .modal-box h3{font-size:19px;margin-bottom:14px}
 .modal-box .grid{gap:12px}
 .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.wk-row{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;flex-wrap:wrap}
+.wk-row .wk-label{font-weight:700;min-width:0}
+.wk-row .wk-sub{display:block;font-size:13px;color:var(--muted);font-weight:500}
+.wk-done{color:var(--green);font-weight:800;white-space:nowrap}
+.wk-banner{border:2px solid #d97706;background:#fff8e6}
 #khataPrint{display:none}
 @page{size:A4;margin:12mm}
 @media print{
@@ -404,6 +409,19 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
       </div>
       <div class="card">
         <h2>🛠️ Backup ও PIN</h2>
+        <div class="wk-banner" style="border-radius:12px;padding:12px;margin-bottom:12px">
+          <b>📦 সাপ্তাহিক Backup</b>
+          <p class="muted small" id="weeklyBackupStatus" style="margin:6px 0 10px">শেষ backup: —</p>
+          <button class="btn primary" id="weeklyBackupBtn">📦 সাপ্তাহিক Backup নিন</button>
+          <p class="muted small" style="margin-top:8px">একসাথে পাবেন: পুরো হিসাবের JSON file, জমার খাতা PDF, বাকির খাতা PDF, আর কোম্পানি/ক্যাশ/মোবাইল summary PDF। ৭ দিন পার হলে app নিজে মনে করিয়ে দেবে।</p>
+        </div>
+        <div id="backupCenter" class="hidden" style="border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px">
+          <h3>📦 সাপ্তাহিক Backup Center</h3>
+          <p class="muted small" style="margin-bottom:12px">নিচের ৪টাই একে একে নিন। PDF-এর জন্য print box খুললে <b>Save as PDF</b> বাছুন। ৪টা শেষ হলে আজকের তারিখ শেষ backup হিসেবে save হয়ে যাবে, পরের মনে করানো ৭ দিন পর।</p>
+          <div id="backupCenterRows"></div>
+          <p id="backupCenterDone" class="hidden" style="font-weight:800;color:var(--green);margin:10px 0">✓ সাপ্তাহিক backup শেষ হয়েছে।</p>
+          <button class="btn" id="backupCenterCloseBtn">বন্ধ করুন</button>
+        </div>
         <div class="toolbar">
           <button class="btn" id="exportBtn">⬇️ Backup ডাউনলোড (JSON)</button>
           <label class="btn" for="importFile" style="margin:0">⬆️ Backup ফেরত আনা</label>
@@ -441,6 +459,17 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
   <button data-part="report"><span class="ic">📊</span>রিপোর্ট</button>
   <button data-part="settings"><span class="ic">⚙️</span>Settings</button>
 </nav>
+<div class="modal-backdrop hidden" id="weeklyDueModal" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <h3>📦 সাপ্তাহিক Backup নেওয়ার সময় হয়েছে</h3>
+    <p id="weeklyDueText" style="margin-bottom:8px">এক সপ্তাহ হয়ে গেছে, backup নেন নাই।</p>
+    <p class="muted small" style="margin-bottom:14px">Backup নিলে JSON file আর জমা/বাকি/কোম্পানি-ক্যাশ summary PDF একসাথে রাখা যাবে। GitHub বা PC-তে সমস্যা হলেও এই file থেকে হিসাব ফেরত আনা যাবে।</p>
+    <div class="modal-actions">
+      <button class="btn" id="weeklySnoozeBtn">পরে মনে করান (কাল)</button>
+      <button class="btn primary" id="weeklyDueBackupBtn">📦 Backup নিন</button>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -467,9 +496,11 @@ function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){retu
 function freshState(){
   return { v:4, simpleCompany:true,
     companies: DEFAULT_COMPANIES.map(function(name){ return {id:uid(), name:name, limit:0, openingBalance:0, openingFrom:null, commissionMode:"separate", cardMode:"company", limitHistory:[]}; }),
-    days:{}, cashSetup:null, baki:[], khata:[], bakiCategories:["Cash Money Transfer","বিকাশ / নগদ","Others"], events:[], audit:[], pinHash:null };
+    days:{}, cashSetup:null, backupMeta:{lastBackup:null,snoozeUntil:null,firstSeen:todayStr()}, baki:[], khata:[], bakiCategories:["Cash Money Transfer","বিকাশ / নগদ","Others"], events:[], audit:[], pinHash:null };
 }
 function migrate(st){
+  if(!st.backupMeta || typeof st.backupMeta!=="object") st.backupMeta={lastBackup:null,snoozeUntil:null,firstSeen:todayStr()};
+  if(!st.backupMeta.firstSeen) st.backupMeta.firstSeen=st.backupMeta.lastBackup||todayStr();
   if(!st.cashSetup || typeof st.cashSetup!=="object" || !st.cashSetup.date) st.cashSetup=null;
   else st.cashSetup={amount:r2(n(st.cashSetup.amount)),date:st.cashSetup.date};
   if(!st.events) st.events=[]; if(!st.audit) st.audit=[];
@@ -1571,7 +1602,7 @@ function renderAll(){
   document.querySelectorAll("[data-part]").forEach(function(b){
     b.classList.toggle("active",b.getAttribute("data-part")===currentPart); });
   var di=document.getElementById("dateInput"); if(di.value!==currentDate) di.value=currentDate;
-  renderLockBar(); renderTiles(); renderCash(); renderCompanies(); renderBaki(); renderMobile(); renderReport();
+  renderLockBar(); renderTiles(); renderCash(); renderCompanies(); renderBaki(); renderMobile(); renderReport(); renderWeeklyBackupStatus();
   document.getElementById("lockNowBtn").classList.toggle("hidden",!state.pinHash);
   var rpw=document.getElementById("resetPinWrap"); if(rpw) rpw.classList.toggle("hidden",!state.pinHash);
   if(window.IBA5Sync) window.IBA5Sync.renderStatus();
@@ -1852,6 +1883,140 @@ document.getElementById("khataList").addEventListener("click",function(e){
     khataForm={mode:"txnedit",id:person.id,txnId:txn.id}; renderBaki(); return;
   }
 });
+
+/* ---------- weekly backup ---------- */
+function dateDiffDays(from,to){
+  function pd(x){ var q=String(x||"").split("-"); return Date.UTC(+q[0],(+q[1]||1)-1,+q[2]||1); }
+  return Math.round((pd(to)-pd(from))/86400000);
+}
+function backupMeta(){ if(!state.backupMeta) state.backupMeta={lastBackup:null,snoozeUntil:null,firstSeen:todayStr()}; return state.backupMeta; }
+function weeklyBackupDue(today){
+  today=today||todayStr();
+  var m=backupMeta();
+  if(m.snoozeUntil && today<=m.snoozeUntil) return false;
+  var anchor=m.lastBackup||m.firstSeen||today;
+  return dateDiffDays(anchor,today)>=7;
+}
+function weeklyNextDue(){
+  var m=backupMeta(), anchor=m.lastBackup||m.firstSeen||todayStr();
+  var due=shiftDate(anchor,7);
+  if(m.snoozeUntil && m.snoozeUntil>=due) due=shiftDate(m.snoozeUntil,1);
+  return due;
+}
+function renderWeeklyBackupStatus(){
+  var el=document.getElementById("weeklyBackupStatus"); if(!el) return;
+  var m=backupMeta();
+  el.textContent="শেষ backup: "+(m.lastBackup||"এখনো নেওয়া হয় নাই")+" · পরের মনে করানো: "+weeklyNextDue()+
+    (weeklyBackupDue()?" · ⚠️ এখন backup নেওয়ার সময় হয়েছে":"");
+}
+function backupKhataSheetHtml(kind){
+  var list=khataSerialList(kind,false);
+  var title=kind==="joma"?"জমার খাতা — কে কত জমা রাখলো (সাপ্তাহিক backup)":"বাকির খাতা — কার কাছে কত পাবো (সাপ্তাহিক backup)";
+  var total=0; list.forEach(function(k){ total+=Math.max(0,khataBalance(k)); });
+  var head='<h2>🏪 IBA5 · '+title+'</h2><p class="print-meta">তারিখ: '+todayStr()+
+    ' · চলতি হিসাব · '+list.length+' জন · মোট '+(kind==="joma"?"জমা আছে ":"বাকি পাওনা ")+fmt(total)+'</p>';
+  if(!list.length) return head+'<p>'+(kind==="joma"?"কারো জমা নেই।":"কারো কাছে বাকি নেই।")+'</p>';
+  var cols=kind==="baki"?5:4;
+  return head+'<table><thead><tr><th>#</th><th>নাম</th>'+(kind==="baki"?"<th>Category</th>":"")+
+    '<th>History</th><th class="num">এখন আছে</th></tr></thead><tbody>'+
+    list.map(function(k,i){
+      var hist=(k.txns||[]).map(function(t){
+        var sign=(t.type==="deposit"||t.type==="given")?"+":"−";
+        return t.date+" · "+(KHATA_TXN_LABEL[t.type]||t.type)+" · "+sign+fmt(n(t.amount))+
+          (t.note?" · "+esc(t.note):""); }).join("<br>");
+      return '<tr><td>'+(i+1)+'</td><td>'+esc(k.name)+'</td>'+
+        (kind==="baki"?"<td>"+esc(k.category||"")+"</td>":"")+
+        '<td class="hist">'+hist+'</td><td class="num"><b>'+fmt(khataBalance(k))+'</b></td></tr>';
+    }).join("")+'</tbody><tfoot><tr><td colspan="'+(cols-1)+'">মোট ('+list.length+' জন)</td>'+
+    '<td class="num">'+fmt(total)+'</td></tr></tfoot></table>';
+}
+function backupSummarySheetHtml(){
+  var d=day(currentDate,false), exp=cashExpected(currentDate);
+  var counted=(d.countedCash===null||d.countedCash===undefined||d.countedCash==="")?null:n(d.countedCash);
+  var mb=mobileOf(currentDate), mbBal=r2(mobileBuyBalanceBefore(currentDate)+mb.buyTotal-mb.paid);
+  var totOwed=0, totMine=0;
+  var compRows=state.companies.map(function(c){ var p=companyPos(c,currentDate);
+    totOwed+=p.remaining; totMine+=p.excess;
+    return '<tr><td>'+esc(c.name)+'</td><td class="num">'+fmt(p.work)+'</td><td class="num">'+fmt(p.paid)+
+      '</td><td class="num"><b>'+fmt(p.remaining)+'</b></td><td class="num"><b>'+fmt(p.excess)+
+      '</b></td><td class="num">'+(p.baseLimit>0?fmt(p.baseLimit):"—")+
+      '</td><td class="num">'+(p.limitLeft===null?"—":fmt(p.limitLeft))+'</td></tr>'; }).join("");
+  function line(a,b){ return '<tr><td>'+a+'</td><td class="num"><b>'+b+'</b></td></tr>'; }
+  return '<h2>🏪 IBA5 · কোম্পানি / ক্যাশ / মোবাইল summary (সাপ্তাহিক backup)</h2>'+
+    '<p class="print-meta">তারিখ: '+todayStr()+' · হিসাবের দিন: '+currentDate+'</p>'+
+    '<h3>কোম্পানি — কে কত পাবে / আমি কত পাবো</h3>'+
+    '<table><thead><tr><th>কোম্পানি</th><th class="num">আজ credit কাজ</th><th class="num">আজ pay</th>'+
+    '<th class="num">কোম্পানি পাবে (বাকি)</th><th class="num">আমি পাবো (বেশি)</th><th class="num">Default limit</th><th class="num">বাকি limit</th></tr></thead><tbody>'+
+    compRows+'</tbody><tfoot><tr><td>মোট</td><td></td><td></td><td class="num">'+fmt(totOwed)+
+    '</td><td class="num">'+fmt(totMine)+'</td><td></td><td></td></tr></tfoot></table>'+
+    '<h3 style="margin-top:16px">ক্যাশ</h3><table><tbody>'+
+    line("সকালের ক্যাশ",fmt(openingFor(currentDate).value))+
+    line("হিসাব অনুযায়ী ক্যাশ থাকার কথা",fmt(exp))+
+    line("গুনে পাওয়া ক্যাশ (closing)",counted===null?"—":fmt(counted))+
+    line("মোট জমা আছে (customer-দের টাকা)",fmt(khataOutstanding("joma")))+
+    line("মোট বাকি পাওনা",fmt(khataOutstanding("baki")))+
+    '</tbody></table>'+
+    '<h3 style="margin-top:16px">মোবাইল (আজ)</h3><table><tbody>'+
+    line("ফোন বিক্রি",mb.phonesSold+" টা (cash "+mb.cashCount+" টা)")+
+    line("ফোন cash টাকা",fmt(mb.cashAmount))+
+    line("ফোন card টাকা"+(mb.cardNote?" ("+esc(mb.cardNote)+")":""),fmt(mb.cardAmount))+
+    line("ফোন কেনা / দিলাম",fmt(mb.buyTotal)+" / "+fmt(mb.paid))+
+    line(mbBal>=0?"ফোন কেনার বাকি রইলো":"বেশি দিলাম / advance",fmt(Math.abs(mbBal)))+
+    '</tbody></table>';
+}
+var backupCenterDone={};
+var BACKUP_ITEMS=[
+  {id:"json",label:"১ · পুরো হিসাবের Backup file (JSON)",sub:"এই file দিয়েই হিসাব ফেরত আনা যাবে",btn:"⬇️ JSON ডাউনলোড"},
+  {id:"joma",label:"২ · জমার খাতা PDF",sub:"কে কত জমা রাখলো",btn:"🖨️ জমা PDF"},
+  {id:"baki",label:"৩ · বাকির খাতা PDF",sub:"কার কাছে কত পাবো",btn:"🖨️ বাকি PDF"},
+  {id:"summary",label:"৪ · কোম্পানি / ক্যাশ / মোবাইল summary PDF",sub:"কোন কোম্পানি কত পাবে, ক্যাশ আর ফোন হিসাব",btn:"🖨️ Summary PDF"}
+];
+function renderBackupCenter(){
+  var wrap=document.getElementById("backupCenterRows"); if(!wrap) return;
+  wrap.innerHTML=BACKUP_ITEMS.map(function(it){
+    var done=!!backupCenterDone[it.id];
+    return '<div class="wk-row"><span class="wk-label">'+it.label+
+      '<span class="wk-sub">'+it.sub+'</span></span>'+
+      (done?'<span class="wk-done">✓ হয়ে গেছে</span>':"")+
+      '<button class="btn'+(done?"":" primary")+'" data-backup-item="'+it.id+'">'+it.btn+'</button></div>';
+  }).join("");
+  var all=BACKUP_ITEMS.every(function(it){ return backupCenterDone[it.id]; });
+  document.getElementById("backupCenterDone").classList.toggle("hidden",!all);
+}
+function openBackupCenter(){
+  /* Backup controls live only in Settings; the weekly popup just brings
+     Shawon here. Language and Google login/sign-out are Settings-only too. */
+  backupCenterDone={};
+  document.getElementById("weeklyDueModal").classList.add("hidden");
+  currentPart="settings"; renderAll();
+  var c=document.getElementById("backupCenter");
+  c.classList.remove("hidden"); renderBackupCenter();
+  if(c.scrollIntoView) c.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function printBackupSheet(html){
+  document.getElementById("khataPrint").innerHTML=html;
+  document.body.classList.remove("printing-report");
+  document.body.classList.add("printing-khata");
+  window.print();
+}
+function markBackupItemDone(id){
+  backupCenterDone[id]=true;
+  var all=BACKUP_ITEMS.every(function(it){ return backupCenterDone[it.id]; });
+  if(all){
+    var m=backupMeta(); m.lastBackup=todayStr(); m.snoozeUntil=null;
+    audit("weekly-backup",todayStr()); save(); renderWeeklyBackupStatus();
+    toast("✓ সাপ্তাহিক backup শেষ হয়েছে");
+  }
+  renderBackupCenter();
+}
+function maybeShowWeeklyDue(){
+  if(state.pinHash && sessionStorage.getItem("sdhUnlocked")!=="1") return;
+  if(!weeklyBackupDue()) return;
+  var m=backupMeta();
+  document.getElementById("weeklyDueText").textContent=
+    "এক সপ্তাহ হয়ে গেছে, backup নেন নাই। শেষ backup: "+(m.lastBackup||"এখনো নেওয়া হয় নাই")+"।";
+  document.getElementById("weeklyDueModal").classList.remove("hidden");
+}
 /* backup */
 function downloadBackup(){
   var blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
@@ -1861,6 +2026,24 @@ function downloadBackup(){
   toast("Backup ডাউনলোড হলো");
 }
 document.getElementById("exportBtn").addEventListener("click",downloadBackup);
+document.getElementById("weeklyBackupBtn").addEventListener("click",openBackupCenter);
+document.getElementById("weeklyDueBackupBtn").addEventListener("click",openBackupCenter);
+document.getElementById("weeklySnoozeBtn").addEventListener("click",function(){
+  backupMeta().snoozeUntil=todayStr(); save(); renderWeeklyBackupStatus();
+  document.getElementById("weeklyDueModal").classList.add("hidden");
+  toast("ঠিক আছে, কাল আবার মনে করিয়ে দেবো");
+});
+document.getElementById("backupCenterCloseBtn").addEventListener("click",function(){
+  document.getElementById("backupCenter").classList.add("hidden");
+});
+document.getElementById("backupCenterRows").addEventListener("click",function(e){
+  var b=e.target.closest("[data-backup-item]"); if(!b) return;
+  var id=b.getAttribute("data-backup-item");
+  if(id==="json"){ downloadBackup(); markBackupItemDone(id); }
+  else if(id==="joma"){ printBackupSheet(backupKhataSheetHtml("joma")); markBackupItemDone(id); }
+  else if(id==="baki"){ printBackupSheet(backupKhataSheetHtml("baki")); markBackupItemDone(id); }
+  else if(id==="summary"){ printBackupSheet(backupSummarySheetHtml()); markBackupItemDone(id); }
+});
 document.getElementById("resetBackupBtn").addEventListener("click",downloadBackup);
 document.getElementById("importFile").addEventListener("change",function(e){
   var f=e.target.files[0]; if(!f) return;
@@ -1905,7 +2088,7 @@ function tryUnlock(){
   hashPin(pin).then(function(h){
     if(h===state.pinHash){ sessionStorage.setItem("sdhUnlocked","1");
       document.getElementById("lockWrap").classList.remove("show");
-      document.getElementById("pinError").classList.add("hidden");
+      document.getElementById("pinError").classList.add("hidden"); maybeShowWeeklyDue();
     } else { document.getElementById("pinError").classList.remove("hidden");
       document.getElementById("pinInput").value=""; document.getElementById("pinInput").focus(); }
   });
@@ -1916,6 +2099,7 @@ document.getElementById("pinInput").addEventListener("keydown",function(e){ if(e
 document.getElementById("monthInput").value=monthOf(currentDate);
 renderAll();
 if(state.pinHash && sessionStorage.getItem("sdhUnlocked")!=="1") lockNow();
+maybeShowWeeklyDue();
 /* exposed for verification tests */
 window.SDH={getState:function(){return state;},
   setState:function(s){state=s; try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){} renderAll();},
@@ -1923,7 +2107,7 @@ window.SDH={getState:function(){return state;},
   companyPos:companyPos,openingPos:openingPos,companyDayNetCash:companyDayNetCash,bakiDayNet:bakiDayNet,sendGross:sendGross,cardGross:cardGross,migrate:migrate,
   cashExpected:cashExpected,bakiBalances:bakiBalances,khataBalance:khataBalance,khataDayNet:khataDayNet,khataOutstanding:khataOutstanding,khataSheetHtml:khataSheetHtml,refreshArchived:refreshArchived,
   setDate:function(d){currentDate=d;renderAll();},renderAll:renderAll,
-  setPart:function(p){currentPart=p;renderAll();}};
+  setPart:function(p){currentPart=p;renderAll();},weeklyBackupDue:weeklyBackupDue,weeklyNextDue:weeklyNextDue,backupKhataSheetHtml:backupKhataSheetHtml,backupSummarySheetHtml:backupSummarySheetHtml,openBackupCenter:openBackupCenter,markBackupItemDone:markBackupItemDone};
 </script>
 
 <script type="module">
@@ -2123,6 +2307,14 @@ var LANG_KEY="iba5.lang";
 var lang="bn";
 try{ lang=localStorage.getItem(LANG_KEY)==="en"?"en":"bn"; }catch(e){}
 var D={
+"সাপ্তাহিক Backup":"Weekly Backup","সাপ্তাহিক Backup নিন":"Take Weekly Backup",
+"সাপ্তাহিক Backup নেওয়ার সময় হয়েছে":"Time for the weekly backup",
+"এক সপ্তাহ হয়ে গেছে, backup নেন নাই।":"A week has passed and no backup was taken.",
+"পরে মনে করান (কাল)":"Remind me later (tomorrow)","Backup নিন":"Take Backup",
+"সাপ্তাহিক Backup Center":"Weekly Backup Center","বন্ধ করুন":"Close",
+"সাপ্তাহিক backup শেষ হয়েছে।":"Weekly backup finished.",
+"সাপ্তাহিক backup শেষ হয়েছে":"Weekly backup finished",
+"ঠিক আছে, কাল আবার মনে করিয়ে দেবো":"OK, I will remind you again tomorrow",
 "দোকানের দৈনিক হিসাব":"Daily shop accounts",
 "Settings থেকে দোকানের mail দিয়ে Google login করলে হিসাব ওই mail-এর Drive-এ sync হবে। Login না থাকলে ডেটা এই PC-র ব্রাউজারেই থাকে।":"Log in with the shop mail in Settings and accounts sync to that mail's Drive. Without login, data stays in this PC's browser.",
 "কোম্পানির cash send, payout, ম্যানেজারকে দেওয়া, refund আর জমা/বাকির খাতা নিজে নিজে এই হিসাবে যোগ হয়: জমা নিলে ক্যাশ বাড়ে, জমার cash ফেরত দিলে কমে, বাকি দিলে ক্যাশ কমে, বাকি ফেরত পেলে বাড়ে। জমা থেকে send করলে এখানে cash কাটে না — send-এর হিসাব Company tab-এ বসবে, double হবে না। Card payment ক্যাশে ঢোকে না। ফোন/অ্যাক্সেসরিজের হিসাব দোকানের software-এই থাকে, এখানে নেই।":"Company cash sends, payouts, manager handovers, refunds and the deposit/credit ledger add into this automatically: taking a deposit raises cash, returning deposit cash lowers it, giving credit lowers cash, credit repaid raises it. Sending from a deposit does not cut cash here — the send is entered in the Company tab, no double count. Card payments do not enter cash. Phone/accessories accounts stay in the shop software, not here.",
