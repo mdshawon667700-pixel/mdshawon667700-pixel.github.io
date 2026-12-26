@@ -174,6 +174,12 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
 .co-hist-filters{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
 @media(max-width:820px){.co-hist-filters{grid-template-columns:1fr 1fr}}
 .co-names{margin-top:4px}
+.cash-setup-line{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;margin-bottom:14px;font-size:14px}
+.cash-setup-line b{font-size:16px}
+.cash-toggle{width:100%;text-align:left}
+.cash-form{margin-top:12px}
+.cash-boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-bottom:14px}
+@media(max-width:820px){.cash-boxes{grid-template-columns:1fr 1fr}.cash-boxes .co-box .v{font-size:21px}}
 .co-names summary{font-size:14px}
 .co-namegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:8px;margin-top:10px}
 .co-setup-toggle{margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.co-setup-toggle .btn{min-height:38px;padding:7px 12px;font-size:14px}.co-setup-hint{font-size:13px;color:var(--amber);font-weight:700}.co-setup{margin-top:10px;background:#fff8e6;border:1px dashed #d97706;border-radius:12px;padding:12px}.co-setup h4{margin:0 0 4px;font-size:15px}.co-setup .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}@media(max-width:640px){.co-setup .row{grid-template-columns:1fr}}
@@ -255,23 +261,33 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
     <!-- 1 CASH -->
     <section class="part" id="part-cash">
       <div class="lockbar" id="lockBar"></div>
-      <div class="tiles" id="summaryTiles"></div>
+      <div id="summaryTiles"></div>
+      <div id="cashSetupWrap"></div>
       <div class="card">
-        <h2>💶 আজকের ক্যাশ</h2>
-        <div class="grid c2">
-          <div><label>সকালের ক্যাশ (আগের দিনের ক্লোজিং থেকে আসে, বদলানো যাবে)</label>
-            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="openingCash" placeholder="€"></div>
-          <div><label>রাতে গুনে পাওয়া ক্যাশ</label>
-            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="countedCash" placeholder="গুনে বসান"></div>
-          <div><label>অন্য ক্যাশ ঢুকেছে (+)</label>
-            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="cashIn" placeholder="€"></div>
-          <div><label>অন্য ক্যাশ বের হয়েছে (−) যেমন খরচ</label>
-            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="cashOut" placeholder="€"></div>
-        </div>
-        <div style="margin-top:14px" id="cashLines"></div>
+        <h2>💶 আজকের ক্যাশ হিসাব</h2>
+        <div id="cashLines"></div>
         <div id="cashFlag"></div>
-        <div style="margin-top:12px"><label>নোট (ঐচ্ছিক)</label>
-          <input type="text" id="dayNote" placeholder="আজকের কোনো নোট থাকলে লিখুন"></div>
+      </div>
+      <div class="card">
+        <button type="button" class="btn cash-toggle" id="closingToggleBtn">🌙 দিন শেষের closing form খুলুন ▸</button>
+        <div class="cash-form hidden" id="closingForm">
+          <p class="muted small" style="margin-bottom:10px">সারাদিন শেষে ক্যাশ গুনে amount বসিয়ে Save করুন। কালকের সকালের ক্যাশ এই closing থেকেই আসবে। Company-র দিন শেষের হিসাব Company tab-এই বসবে।</p>
+          <div class="grid c2">
+            <div><label>দিন শেষে গুনে পাওয়া ক্যাশ</label>
+              <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="countedCash" placeholder="গুনে বসান"></div>
+            <div><label>অন্য ক্যাশ ঢুকেছে (+)</label>
+              <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="cashIn" placeholder="€"></div>
+            <div><label>অন্য ক্যাশ বের হয়েছে (−) যেমন খরচ</label>
+              <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="cashOut" placeholder="€"></div>
+            <div><label>নোট (ঐচ্ছিক)</label>
+              <input type="text" id="dayNote" placeholder="আজকের কোনো নোট থাকলে লিখুন"></div>
+          </div>
+          <div id="closingDiff"></div>
+          <div class="co-actions">
+            <button type="button" class="btn primary" id="closingSaveBtn">💾 Closing Save করুন</button>
+            <span id="closingSavedMark"></span>
+          </div>
+        </div>
       </div>
       <p class="muted small">Company tab-এ আজ কত credit কাজ করলেন সেটা ক্যাশে ঢুকেছে ধরা হয়, আর আজ কত pay করলেন সেটা ক্যাশ থেকে বের হয়েছে ধরা হয়। জমা নিলে ক্যাশ বাড়ে, জমার cash ফেরত দিলে কমে, বাকি দিলে ক্যাশ কমে, বাকি ফেরত পেলে বাড়ে।</p>
     </section>
@@ -424,9 +440,11 @@ function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){retu
 function freshState(){
   return { v:4, simpleCompany:true,
     companies: DEFAULT_COMPANIES.map(function(name){ return {id:uid(), name:name, limit:0, openingBalance:0, openingFrom:null, commissionMode:"separate", cardMode:"company", limitHistory:[]}; }),
-    days:{}, baki:[], khata:[], bakiCategories:["Cash Money Transfer","বিকাশ / নগদ","Others"], events:[], audit:[], pinHash:null };
+    days:{}, cashSetup:null, baki:[], khata:[], bakiCategories:["Cash Money Transfer","বিকাশ / নগদ","Others"], events:[], audit:[], pinHash:null };
 }
 function migrate(st){
+  if(!st.cashSetup || typeof st.cashSetup!=="object" || !st.cashSetup.date) st.cashSetup=null;
+  else st.cashSetup={amount:r2(n(st.cashSetup.amount)),date:st.cashSetup.date};
   if(!st.events) st.events=[]; if(!st.audit) st.audit=[];
   if(!Array.isArray(st.khata)) st.khata=[];
   if(!Array.isArray(st.bakiCategories)||!st.bakiCategories.length) st.bakiCategories=["Cash Money Transfer","বিকাশ / নগদ","Others"];
@@ -608,13 +626,22 @@ function bakiTotals(filterFn){
   return {given:r2(g),repaid:r2(r)};
 }
 function openingFor(date){
-  var d=day(date,false);
+  var d=day(date,false), setup=state.cashSetup;
+  if(setup && date===setup.date) return {value:r2(n(setup.amount)),auto:false,setup:true};
   if(d.openingCash!==null && d.openingCash!==undefined && d.openingCash!=="") return {value:n(d.openingCash),auto:false};
+  if(setup && date>setup.date){
+    /* chain day by day from the setup date so gap-day joma/baki/company
+       movements are never skipped; counted closing wins over expected */
+    var prevDate=shiftDate(date,-1), pd=day(prevDate,false);
+    if(pd.snapshot && pd.snapshot.countedCash!==null && pd.snapshot.countedCash!==undefined) return {value:n(pd.snapshot.countedCash),auto:true};
+    if(pd.countedCash!==null && pd.countedCash!==undefined && pd.countedCash!=="") return {value:n(pd.countedCash),auto:true};
+    return {value:cashExpected(prevDate),auto:true};
+  }
   var prev=Object.keys(state.days).filter(function(ds){return ds<date;}).sort().pop();
   if(!prev) return {value:0,auto:true};
-  var pd=day(prev,false);
-  if(pd.snapshot && pd.snapshot.countedCash!==null && pd.snapshot.countedCash!==undefined) return {value:n(pd.snapshot.countedCash),auto:true};
-  if(pd.countedCash!==null && pd.countedCash!==undefined && pd.countedCash!=="") return {value:n(pd.countedCash),auto:true};
+  var pd2=day(prev,false);
+  if(pd2.snapshot && pd2.snapshot.countedCash!==null && pd2.snapshot.countedCash!==undefined) return {value:n(pd2.snapshot.countedCash),auto:true};
+  if(pd2.countedCash!==null && pd2.countedCash!==undefined && pd2.countedCash!=="") return {value:n(pd2.countedCash),auto:true};
   return {value:cashExpected(prev),auto:true};
 }
 function cashExpected(date){
@@ -652,29 +679,87 @@ function renderLockBar(){
     var dd=day(currentDate,true); dd.locked=false; audit("unlock-day",reason); save(); renderAll(); toast("দিন খোলা হলো, কারণ audit-এ রইলো");
   });
 }
+var cashSetupOpen=null; /* null = auto (open only until first save) */
+var closingOpen=false, cashDraft=null, cashLastSavedDate=null;
+function cashDraftFor(){
+  if(cashDraft && cashDraft.date===currentDate) return cashDraft;
+  var d=day(currentDate,false);
+  cashDraft={date:currentDate,
+    countedCash:(d.countedCash===null||d.countedCash===undefined?"":d.countedCash),
+    cashIn:d.cashIn||"",cashOut:d.cashOut||"",note:d.note||""};
+  return cashDraft;
+}
+function cashDraftDirty(){
+  var dr=cashDraftFor(), d=day(currentDate,false);
+  var savedCounted=(d.countedCash===null||d.countedCash===undefined?"":n(d.countedCash));
+  var draftCounted=(dr.countedCash===""?"":n(dr.countedCash));
+  return draftCounted!==savedCounted || n(dr.cashIn)!==n(d.cashIn) || n(dr.cashOut)!==n(d.cashOut) || (dr.note||"")!==(d.note||"");
+}
+function cashExpectedDraft(){
+  var dr=cashDraftFor(), net=companyDayNetCash(currentDate), bk=bakiDayNet(currentDate);
+  return r2(openingFor(currentDate).value + n(dr.cashIn) - n(dr.cashOut) + net.net + bk.net);
+}
 function renderTiles(){
-  var net=companyDayNetCash(currentDate), bk=bakiDayNet(currentDate);
-  var owed=0, excess=0;
-  state.companies.forEach(function(c){ var p=companyPos(c,currentDate); owed+=p.owedTotal; excess+=p.excess; });
-  var due=bakiBalances().reduce(function(s,b){return s+Math.max(0,b.due);},0);
-  var exp=cashExpected(currentDate);
-  document.getElementById("summaryTiles").innerHTML =
-    tile("আজ ক্যাশে নেট (কোম্পানি)", fmt(net.net), net.net<0?"bad":"good") +
-    tile("রাতে ক্যাশ থাকার কথা", fmt(exp), "") +
-    tile("কোম্পানির মোট বাকি রইলো", fmt(owed), owed>0?"warn":"good") +
-    tile("মোট বেশি দিলাম", fmt(excess), excess>0?"warn":"good");
-  function tile(t,v,cls){ return '<div class="tile '+cls+'"><div class="t">'+t+'</div><div class="v num">'+v+'</div></div>'; }
+  var exp=cashExpected(currentDate), d=day(currentDate,false);
+  var counted=(d.countedCash!==null&&d.countedCash!==undefined&&d.countedCash!=="")?n(d.countedCash):null;
+  var boxes=
+    box("work","💶 মোট ক্যাশ এখন",fmt(counted!==null?counted:exp),
+      counted!==null?"গুনে পাওয়া (closing save)":"হিসাব অনুযায়ী থাকার কথা")+
+    box("owed","📒 মোট বাকি পাওনা",fmt(khataOutstanding("baki")),"customer-দের কাছে পাওনা")+
+    box("mine","💰 মোট জমা আছে",fmt(khataOutstanding("joma")),"customer-দের টাকা হাতে");
+  state.companies.forEach(function(c){
+    var p=companyPos(c,currentDate);
+    if(p.balance>0) boxes+=box("owed","🏢 "+esc(c.name),fmt(p.balance),"কোম্পানি পাবে");
+    else if(p.balance<0) boxes+=box("mine","🏢 "+esc(c.name),fmt(-p.balance),"আমি পাবো (বেশি দিলাম)");
+    else boxes+=box("work","🏢 "+esc(c.name),fmt(0),"সব clear");
+  });
+  document.getElementById("summaryTiles").innerHTML='<div class="cash-boxes">'+boxes+"</div>";
+  function box(cls,t,v,sub){ return '<div class="co-box '+cls+'"><div class="t">'+t+'</div><div class="v num">'+v+'</div><div class="s">'+sub+"</div></div>"; }
+}
+function renderCashSetup(){
+  var setup=state.cashSetup, wrap=document.getElementById("cashSetupWrap");
+  var open=(cashSetupOpen===null)?!setup:cashSetupOpen;
+  var html="";
+  if(setup){
+    html+='<div class="cash-setup-line"><span>🏁 শুরুর ক্যাশ (setup): <b class="num">'+fmt(setup.amount)+"</b></span>"+
+      '<span class="muted">'+setup.date+" থেকে শুরু</span>"+
+      '<button type="button" class="btn small" id="cashSetupToggleBtn">'+(open?"বন্ধ করুন ▾":"বদলাতে খুলুন ▸")+"</button></div>";
+  }
+  if(open){
+    html+='<div class="card" style="background:#fff8e6;border-style:dashed"><h3>🏁 শুরুর ক্যাশ setup — একবারই</h3>'+
+      '<p class="muted small" style="margin-bottom:10px">আজ থেকে হিসাব শুরু হলে এখন মেইন ক্যাশে মোট কত টাকা আছে বসিয়ে Save করুন। এরপর এটা hide থাকবে, হিসাব এখান থেকেই চলবে।</p>'+
+      '<div class="grid c2"><div><label>এখন মেইন ক্যাশে মোট কত টাকা আছে</label>'+
+      '<input type="text" inputmode="decimal" autocomplete="off" class="amt" id="cashSetupAmount" placeholder="€" value="'+(setup?setup.amount:"")+'"></div>'+
+      '<div style="align-self:end"><button type="button" class="btn primary" id="cashSetupSaveBtn" style="width:100%">💾 শুরুর ক্যাশ Save করুন</button></div></div></div>';
+  }
+  wrap.innerHTML=html;
+  var tog=document.getElementById("cashSetupToggleBtn");
+  if(tog) tog.addEventListener("click",function(){ cashSetupOpen=!open; renderCashSetup(); });
+  var sv=document.getElementById("cashSetupSaveBtn");
+  if(sv) sv.addEventListener("click",function(){
+    var amt=n(document.getElementById("cashSetupAmount").value);
+    state.cashSetup={amount:r2(amt),date:currentDate};
+    var dd=day(currentDate,true); dd.openingCash=null;
+    audit("cash-setup",currentDate+" amount="+r2(amt));
+    cashSetupOpen=false; save(); renderAll();
+    toast("✓ শুরুর ক্যাশ Save হয়েছে: "+fmt(amt));
+  });
 }
 function renderCash(){
+  renderCashSetup();
   var d=day(currentDate,false), open=openingFor(currentDate), net=companyDayNetCash(currentDate), bk=bakiDayNet(currentDate);
-  setVal("openingCash", d.openingCash===null||d.openingCash===undefined?"":d.openingCash, open.value);
-  setVal("countedCash", d.countedCash===null||d.countedCash===undefined?"":d.countedCash);
-  setVal("cashIn", d.cashIn||""); setVal("cashOut", d.cashOut||"");
-  var note=document.getElementById("dayNote"); if(document.activeElement!==note) note.value=d.note||"";
-  ["openingCash","countedCash","cashIn","cashOut","dayNote"].forEach(function(id){ document.getElementById(id).disabled=!!d.locked; });
+  var dr=cashDraftFor();
+  setVal("countedCash", dr.countedCash);
+  setVal("cashIn", dr.cashIn); setVal("cashOut", dr.cashOut);
+  var note=document.getElementById("dayNote"); if(document.activeElement!==note) note.value=dr.note||"";
+  ["countedCash","cashIn","cashOut","dayNote","closingSaveBtn"].forEach(function(id){
+    var el=document.getElementById(id); if(el) el.disabled=!!d.locked; });
+  var form=document.getElementById("closingForm"), tog=document.getElementById("closingToggleBtn");
+  form.classList.toggle("hidden",!closingOpen);
+  tog.textContent=closingOpen?"🌙 দিন শেষের closing form বন্ধ করুন ▾":"🌙 দিন শেষের closing form খুলুন ▸";
   var exp=cashExpected(currentDate);
   document.getElementById("cashLines").innerHTML =
-    line("সকালের ক্যাশ"+(open.auto?' <span class="chip blue">আগের দিন থেকে</span>':""), fmt(open.value)) +
+    line("সকালের ক্যাশ"+(open.setup?' <span class="chip blue">শুরুর setup থেকে</span>':open.auto?' <span class="chip blue">আগের দিনের closing থেকে</span>':""), fmt(open.value)) +
     line("＋ আজ কোম্পানির credit কাজ (ক্যাশে ঢুকলো)", fmt(net.work)) +
     line("− আজ কোম্পানিকে pay করলাম (ক্যাশ থেকে গেল)", fmt(-net.paid)) +
     line("＋ জমা নিলাম (ক্যাশে ঢুকলো, customer-এর টাকা)", fmt(bk.jomaIn)) +
@@ -682,21 +767,35 @@ function renderCash(){
     (bk.jomaSent?line("জমা থেকে send হলো (ক্যাশ কাটে না, Company tab-এ হিসাব)", fmt(bk.jomaSent)):"") +
     line("− কাস্টমার বাকি দিলাম (ক্যাশ থেকে গেল)", fmt(-bk.bakiGiven)) +
     line("＋ বাকি ফেরত পেলাম (ক্যাশে ঢুকলো)", fmt(bk.bakiRepaid)) +
-    line("এখন জমা আছে (customer-দের টাকা হাতে)", fmt(khataOutstanding("joma"))) +
-    line("এখন বাকি পাওনা আছে", fmt(khataOutstanding("baki"))) +
     line("＋ অন্য ক্যাশ ঢুকেছে", fmt(n(d.cashIn))) +
     line("− অন্য ক্যাশ বের হয়েছে", fmt(-n(d.cashOut))) +
     '<div class="rowline total"><span>রাতে ক্যাশ থাকার কথা</span><span class="num">'+fmt(exp)+"</span></div>";
   var flag=document.getElementById("cashFlag");
   if(d.countedCash===null||d.countedCash===undefined||d.countedCash===""){
-    flag.innerHTML='<div class="flag over">রাতে ক্যাশ গুনে উপরে বসান, কম-বেশি এখানে দেখাবে।</div>';
+    flag.innerHTML='<div class="flag over">দিন শেষে নিচের closing form খুলে ক্যাশ গুনে বসিয়ে Save করুন, কম-বেশি এখানে দেখাবে।</div>';
   } else {
     var diff=r2(n(d.countedCash)-exp);
     if(diff===0) flag.innerHTML='<div class="flag ok">✓ ক্যাশ ঠিক মিলেছে: '+fmt(exp)+"</div>";
     else if(diff<0) flag.innerHTML='<div class="flag short">⚠️ ক্যাশ '+fmt(-diff)+' কম আছে (গোনা '+fmt(n(d.countedCash))+", থাকার কথা "+fmt(exp)+")</div>";
     else flag.innerHTML='<div class="flag over">⚠️ ক্যাশ '+fmt(diff)+' বেশি আছে (গোনা '+fmt(n(d.countedCash))+", থাকার কথা "+fmt(exp)+")</div>";
   }
+  renderClosingDiff();
   function line(a,b){ return '<div class="rowline"><span>'+a+'</span><span class="num">'+b+"</span></div>"; }
+}
+function renderClosingDiff(){
+  var el=document.getElementById("closingDiff"); if(!el) return;
+  var dr=cashDraftFor(), expD=cashExpectedDraft();
+  var html='<div class="rowline" style="margin-top:10px"><span>হিসাব অনুযায়ী ক্যাশ থাকার কথা</span><span class="num"><b>'+fmt(expD)+"</b></span></div>";
+  if(dr.countedCash!==""&&dr.countedCash!==null&&dr.countedCash!==undefined){
+    var diff=r2(n(dr.countedCash)-expD);
+    if(diff===0) html+='<div class="flag ok">✓ ঠিক মিলেছে</div>';
+    else if(diff<0) html+='<div class="flag short">⚠️ '+fmt(-diff)+' কম (short)</div>';
+    else html+='<div class="flag over">⚠️ '+fmt(diff)+' বেশি (over)</div>';
+  }
+  el.innerHTML=html;
+  var mark=document.getElementById("closingSavedMark");
+  if(mark) mark.innerHTML=cashDraftDirty()?'<span class="co-unsaved">● Save হয়নি</span>'
+    :(cashLastSavedDate===currentDate?'<span class="co-saved">✓ Save হয়েছে</span>':"");
 }
 function setVal(id,val,placeholder){
   var el=document.getElementById(id);
@@ -1369,10 +1468,10 @@ function softRender(){ var a=document.activeElement;
 document.querySelectorAll("[data-part]").forEach(function(b){
   b.addEventListener("click",function(){ currentPart=b.getAttribute("data-part"); renderAll(); try{window.scrollTo(0,0);}catch(e){} });
 });
-document.getElementById("dateInput").addEventListener("change",function(e){ if(e.target.value){ currentDate=e.target.value; renderAll(); }});
-document.getElementById("prevDayBtn").addEventListener("click",function(){ currentDate=shiftDate(currentDate,-1); renderAll(); });
-document.getElementById("nextDayBtn").addEventListener("click",function(){ currentDate=shiftDate(currentDate,1); renderAll(); });
-document.getElementById("todayBtn").addEventListener("click",function(){ currentDate=todayStr(); renderAll(); });
+document.getElementById("dateInput").addEventListener("change",function(e){ if(e.target.value){ currentDate=e.target.value; cashDraft=null; closingOpen=false; renderAll(); }});
+document.getElementById("prevDayBtn").addEventListener("click",function(){ currentDate=shiftDate(currentDate,-1); cashDraft=null; closingOpen=false; renderAll(); });
+document.getElementById("nextDayBtn").addEventListener("click",function(){ currentDate=shiftDate(currentDate,1); cashDraft=null; closingOpen=false; renderAll(); });
+document.getElementById("todayBtn").addEventListener("click",function(){ currentDate=todayStr(); cashDraft=null; closingOpen=false; renderAll(); });
 document.getElementById("monthInput").addEventListener("change",renderReport);
 document.getElementById("printBtn").addEventListener("click",function(){
   renderReport();
@@ -1380,17 +1479,30 @@ document.getElementById("printBtn").addEventListener("click",function(){
   document.body.classList.add("printing-report");
   window.print();
 });
-[["openingCash","openingCash"],["countedCash","countedCash"],["cashIn","cashIn"],["cashOut","cashOut"]].forEach(function(pair){
+[["countedCash","countedCash"],["cashIn","cashIn"],["cashOut","cashOut"]].forEach(function(pair){
   document.getElementById(pair[0]).addEventListener("input",function(e){
     if(isLocked(currentDate)){ toast("দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); renderAll(); return; }
-    var d=day(currentDate,true);
-    d[pair[1]] = e.target.value==="" ? (pair[1]==="cashIn"||pair[1]==="cashOut"?0:null) : n(e.target.value);
-    save(); renderTiles(); renderCash(); /* cash inputs are static + setVal skips the focused one: cursor untouched */
+    /* draft only until Closing Save; input/cursor untouched while typing */
+    cashDraftFor()[pair[1]]=e.target.value;
+    if(cashLastSavedDate===currentDate) cashLastSavedDate=null;
+    renderClosingDiff();
   });
 });
 document.getElementById("dayNote").addEventListener("input",function(e){
   if(isLocked(currentDate)) return;
-  day(currentDate,true).note=e.target.value; save();
+  cashDraftFor().note=e.target.value; renderClosingDiff();
+});
+document.getElementById("closingToggleBtn").addEventListener("click",function(){
+  closingOpen=!closingOpen; renderCash();
+});
+document.getElementById("closingSaveBtn").addEventListener("click",function(){
+  if(isLocked(currentDate)){ toast("দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
+  var dr=cashDraftFor(), d=day(currentDate,true);
+  d.countedCash=(dr.countedCash===""?null:r2(n(dr.countedCash)));
+  d.cashIn=r2(n(dr.cashIn)); d.cashOut=r2(n(dr.cashOut)); d.note=dr.note||"";
+  audit("cash-closing",currentDate+" counted="+(d.countedCash===null?"":d.countedCash));
+  cashLastSavedDate=currentDate; save(); renderAll();
+  toast("✓ Closing Save হয়েছে");
 });
 document.getElementById("companyList").addEventListener("input",function(e){
   var cid=e.target.getAttribute("data-company"), f=e.target.getAttribute("data-field");
@@ -1509,7 +1621,7 @@ document.addEventListener("focusout",function(e){
   el.value=raw===""?"":String(r2(n(raw))); /* 005 -> 5, 5,50 -> 5.5, empty stays empty */
   var cid=el.getAttribute("data-company"), f=el.getAttribute("data-field");
   if(cid&&f){ var d=coDraft(cid); d[f]=el.value; companyDrafts[coDraftKey(cid)]=d; coUpdateLive(cid); }
-  else if(el.id==="openingCash"||el.id==="countedCash"||el.id==="cashIn"||el.id==="cashOut"){ renderTiles(); renderCash(); }
+  else if(el.id==="countedCash"||el.id==="cashIn"||el.id==="cashOut"){ cashDraftFor()[el.id]=el.value; renderClosingDiff(); }
 });
 document.getElementById("khataSearch").addEventListener("input",function(e){
   khataF().query=e.target.value; renderBaki();
@@ -1669,7 +1781,7 @@ function meta(){ try{return JSON.parse(localStorage.getItem(META_KEY))||{};}catc
 function setMeta(m){ try{localStorage.setItem(META_KEY,JSON.stringify(m));}catch(e){} }
 function hashStr(s){ let h1=0x811c9dc5,h2=5381; for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1^=c;h1=Math.imul(h1,0x01000193);h2=((h2<<5)+h2+c)|0;} return (h1>>>0).toString(16)+"-"+(h2>>>0).toString(16)+"-"+s.length; }
 function localHash(){ return hashStr(JSON.stringify(window.SDH.getState())); }
-function isEmptyState(st){ return !st || (Object.keys(st.days||{}).length===0 && (st.baki||[]).length===0 && (st.khata||[]).length===0 && (st.companies||[]).every(c=>!c.limit&&!c.openingBalance)); }
+function isEmptyState(st){ return !st || (Object.keys(st.days||{}).length===0 && (st.baki||[]).length===0 && (st.khata||[]).length===0 && (st.companies||[]).every(c=>!c.limit&&!c.openingBalance) && !st.cashSetup); }
 function setStatus(t){ statusText=t; renderStatus(); }
 function renderStatus(){
   const el=document.getElementById("syncStatus"); if(el) el.textContent=statusText;
@@ -1884,6 +1996,20 @@ var D={
 "দিন বন্ধ করবেন? Closing snapshot জমা হবে, পরে বদলাতে কারণ লিখে খুলতে হবে।":"Close the day? A closing snapshot will be saved; changing later needs unlocking with a reason.",
 "দিন বন্ধ হলো, closing snapshot জমা হয়েছে":"Day closed, closing snapshot saved","দিন খোলার কারণ লিখুন:":"Write the reason for unlocking:",
 "দিন খোলা হলো, কারণ audit-এ রইলো":"Day unlocked, reason kept in audit",
+"মোট ক্যাশ এখন":"Total cash now","গুনে পাওয়া (closing save)":"Counted (closing saved)","হিসাব অনুযায়ী থাকার কথা":"Expected by accounts",
+"মোট বাকি পাওনা":"Total credit receivable","customer-দের কাছে পাওনা":"Owed by customers","মোট জমা আছে":"Total deposits held",
+"customer-দের টাকা হাতে":"Customers' money in hand","কোম্পানি পাবে":"Company will get","আমি পাবো (বেশি দিলাম)":"I will get (paid extra)","সব clear":"All clear",
+"শুরুর ক্যাশ (setup):":"Starting cash (setup):","থেকে শুরু":"start","বন্ধ করুন ▾":"Close ▾","বদলাতে খুলুন ▸":"Open to change ▸",
+"শুরুর ক্যাশ setup — একবারই":"Starting cash setup — one time only",
+"আজ থেকে হিসাব শুরু হলে এখন মেইন ক্যাশে মোট কত টাকা আছে বসিয়ে Save করুন। এরপর এটা hide থাকবে, হিসাব এখান থেকেই চলবে।":"If accounts start today, enter how much total cash is in the main cash now and Save. It stays hidden after that; accounts run from here.",
+"এখন মেইন ক্যাশে মোট কত টাকা আছে":"How much total cash is in main cash now","শুরুর ক্যাশ Save করুন":"Save starting cash",
+"শুরুর ক্যাশ Save হয়েছে:":"Starting cash saved:","আজকের ক্যাশ হিসাব":"Today's cash accounts","শুরুর setup থেকে":"from starting setup",
+"আগের দিনের closing থেকে":"from previous day's closing",
+"দিন শেষে নিচের closing form খুলে ক্যাশ গুনে বসিয়ে Save করুন, কম-বেশি এখানে দেখাবে।":"At day end open the closing form below, count the cash, enter and Save; any difference shows here.",
+"দিন শেষের closing form খুলুন ▸":"Open day-end closing form ▸","দিন শেষের closing form বন্ধ করুন ▾":"Close day-end closing form ▾",
+"সারাদিন শেষে ক্যাশ গুনে amount বসিয়ে Save করুন। কালকের সকালের ক্যাশ এই closing থেকেই আসবে। Company-র দিন শেষের হিসাব Company tab-এই বসবে।":"At the end of the day count the cash, enter the amount and Save. Tomorrow's morning cash comes from this closing. Company day-end accounts go in the Company tab.",
+"দিন শেষে গুনে পাওয়া ক্যাশ":"Cash counted at day end","Closing Save করুন":"Save Closing","Closing Save হয়েছে":"Closing saved",
+"হিসাব অনুযায়ী ক্যাশ থাকার কথা":"Cash expected by accounts","ঠিক মিলেছে":"Matches exactly","কম (short)":"short","বেশি (over)":"over",
 "আজ ক্যাশে নেট (কোম্পানি)":"Cash net today (companies)","রাতে ক্যাশ থাকার কথা":"Cash expected at night",
 "ম্যানেজারকে দেওয়ার বাকি":"Still to hand to manager","বেশি জমা / কোম্পানি পাওনা":"Excess deposit / company receivable",
 "আগের দিন থেকে":"from previous day","কোম্পানি cash send (principal+fee)":"Company cash send (principal+fee)",
