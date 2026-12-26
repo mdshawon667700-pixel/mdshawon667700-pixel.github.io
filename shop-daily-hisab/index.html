@@ -114,8 +114,9 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
 .subtab{padding:14px;border-radius:14px;border:2px solid var(--line);background:#fff;font-weight:800;font-size:18px;cursor:pointer;color:var(--muted)}
 .subtab.active{border-color:var(--green);background:var(--soft);color:var(--green)}
 .khata-toolbar{display:grid;grid-template-columns:minmax(240px,1fr) auto auto auto;gap:8px;align-items:stretch;margin-bottom:14px}
-.khata-toolbar .search{min-width:0}
-.khata-toolbar .search input{font-size:19px;padding:13px 16px;min-height:52px;border-radius:14px;min-width:0}
+.khata-toolbar .search{min-width:0;display:flex;gap:6px}
+.khata-toolbar .search input{font-size:19px;padding:13px 16px;min-height:52px;border-radius:14px;min-width:0;flex:1 1 auto}
+.khata-toolbar .search .search-clear{flex:0 0 auto;white-space:nowrap}
 .khata-toolbar .btn{white-space:nowrap;min-height:52px}
 .person{border:1px solid var(--line);border-radius:var(--radius);margin-bottom:10px;background:#fff;overflow:hidden}
 .person .pheadbtn{display:flex;gap:10px;align-items:center;justify-content:space-between;width:100%;text-align:left;
@@ -239,7 +240,7 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
       <div class="tiles no-print" id="khataTiles" style="grid-template-columns:repeat(2,1fr)"></div>
       <div class="card no-print">
         <div class="khata-toolbar">
-          <div class="search"><input type="text" id="khataSearch" placeholder="🔍 নাম বা টাকার পরিমাণ লিখুন…" autocomplete="off"></div>
+          <div class="search"><input type="text" id="khataSearch" placeholder="🔍 নাম বা টাকার পরিমাণ লিখুন…" autocomplete="off"><button type="button" class="btn search-clear" id="khataSearchClearBtn" title="Search মুছুন">✕ Clear</button></div>
           <button class="btn primary" id="khataNewBtn">＋ নতুন Entry</button>
           <button class="btn" id="khataArchiveBtn">🗄️ Archive</button>
           <button class="btn" id="khataPdfBtn">🖨️ PDF / Print</button>
@@ -744,9 +745,16 @@ function khataCategoryOk(k){ var f=khataF(k.kind); return !(k.kind==="baki" && f
 function khataPersonInFilter(k){ return khataCategoryOk(k) && (!khataFilterRange(k.kind) || khataFilteredTxns(k).length>0); }
 function khataFilterActive(kind){ kind=kind||khataKind; return !!(khataFilterRange(kind) || (kind==="baki" && khataF(kind).category)); }
 function khataClearFilter(kind){ var f=khataF(kind); f.from=""; f.to=""; f.category=""; }
+var BAKI_DEFAULT_CATEGORIES=["Cash Money Transfer","বিকাশ / নগদ","Others"];
+/* Custom category shows only while it has an active (non-archived) baki entry.
+   Once all its entries are archived it hides from dropdowns/filter until Shawon
+   creates it again with a new entry. Archive records keep the category name. */
 function khataAllCategories(){
-  var cats=(state.bakiCategories||[]).slice();
-  (state.khata||[]).forEach(function(k){ if(k.kind==="baki" && k.category && cats.indexOf(k.category)<0) cats.push(k.category); });
+  var cats=BAKI_DEFAULT_CATEGORIES.slice();
+  var active={};
+  (state.khata||[]).forEach(function(k){ if(k.kind==="baki" && !k.archived && k.category) active[k.category]=true; });
+  (state.bakiCategories||[]).forEach(function(c){ if(active[c] && cats.indexOf(c)<0) cats.push(c); });
+  Object.keys(active).forEach(function(c){ if(cats.indexOf(c)<0) cats.push(c); });
   return cats;
 }
 function khataFilterTotals(kind,archivedOnly){
@@ -780,7 +788,11 @@ function khataMatches(k,q){
   return false;
 }
 function categoryOptions(selected){
-  return (state.bakiCategories||[]).map(function(c){
+  var cats=khataAllCategories();
+  /* Editing a person keeps their current category selectable even if it is
+     archived-only, so a name-only edit never silently changes the category. */
+  if(selected && cats.indexOf(selected)<0) cats.push(selected);
+  return cats.map(function(c){
     return '<option value="'+esc(c)+'"'+(c===selected?" selected":"")+'>'+esc(c)+'</option>'; }).join("");
 }
 function khataModalHtml(title,body,saveId,saveLabel,locked,extra){
@@ -982,6 +994,9 @@ function personCard(k,serial){
     '<button class="btn small" data-khpersonedit="'+k.id+'">✏️ নাম'+(k.kind==="baki"?"/category":"")+' edit</button></div></div></div>';
 }
 function renderBaki(){
+  /* A custom category whose entries all archived hides everywhere, including
+     a category filter set before it archived. */
+  if(khataState.baki.category && khataAllCategories().indexOf(khataState.baki.category)<0) khataState.baki.category="";
   document.getElementById("khataTabJoma").classList.toggle("active",khataKind==="joma");
   document.getElementById("khataTabBaki").classList.toggle("active",khataKind==="baki");
   document.getElementById("khataArchiveBtn").textContent=khataShowArchive?"📋 চলতি হিসাব":"🗄️ Archive";
@@ -1225,6 +1240,10 @@ document.getElementById("khataSearch").addEventListener("input",function(e){
   khataF().query=e.target.value; renderBaki();
   var el=document.getElementById("khataSearch");
   if(document.activeElement!==el){ el.focus(); }
+});
+document.getElementById("khataSearchClearBtn").addEventListener("click",function(){
+  khataF().query=""; renderBaki();
+  document.getElementById("khataSearch").focus();
 });
 document.getElementById("khataNewBtn").addEventListener("click",function(){
   khataShowArchive=false; khataForm={mode:"new"}; renderBaki();
