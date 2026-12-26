@@ -150,13 +150,32 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
 .modal-box .grid{gap:12px}
 .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 #khataPrint{display:none}
-@media print{body.printing-khata section.part{display:none!important}body.printing-khata #khataPrint{display:block!important}}
+@page{size:A4;margin:12mm}
 @media print{
-  .sidebar,.bottomnav,.topbar .datebox,.no-print,.toast{display:none!important}
-  body{background:#fff}.main{padding:0;max-width:none}
-  .card,.tile{box-shadow:none}
+  html,body{background:#fff!important}
+  .sidebar,.bottomnav,.topbar,.no-print,.toast,.lockwrap,.modal-backdrop{display:none!important}
+  .layout{display:block;min-height:0}
+  .main{padding:0;max-width:none;width:auto}
+  .card,.tile{box-shadow:none;break-inside:avoid}
   section.part{display:none!important}
-  section.part#printable{display:block!important}
+  /* Report print: only the report section */
+  body.printing-report #part-report{display:block!important}
+  body.printing-report #khataPrint{display:none!important}
+  /* Joma/Baki print: #khataPrint is a direct child of body, outside every
+     section, so hiding sections can never blank it. Show only the sheet. */
+  body.printing-khata>*:not(#khataPrint){display:none!important}
+  body.printing-khata #khataPrint{display:block!important}
+  #khataPrint{color:#000;font-size:12pt;line-height:1.4}
+  #khataPrint h2{font-size:17pt;margin-bottom:4px}
+  #khataPrint .print-meta{font-size:11pt;margin-bottom:10px}
+  #khataPrint table{width:100%;border-collapse:collapse}
+  #khataPrint th,#khataPrint td{border:1px solid #999;padding:6px 7px;vertical-align:top;text-align:left}
+  #khataPrint th{background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-size:11pt;color:#000}
+  #khataPrint thead{display:table-header-group}
+  #khataPrint tr{break-inside:avoid}
+  #khataPrint td.num,#khataPrint th.num{text-align:right;white-space:nowrap}
+  #khataPrint .hist{font-size:10.5pt}
+  #khataPrint tfoot td{font-weight:800;background:#f3f3f3!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
 </head>
@@ -254,7 +273,6 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
       </div>
       <div id="khataModalWrap"></div>
       <div id="khataList"></div>
-      <div id="khataPrint"></div>
     </section>
 
     <!-- 4 MOBILE / ACCESSORIES (placeholder) -->
@@ -325,6 +343,9 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
     </section>
   </main>
 </div>
+
+<!-- Print sheet: direct child of body, outside all sections (see print CSS) -->
+<div id="khataPrint" aria-hidden="true"></div>
 
 <nav class="bottomnav">
   <button data-part="cash"><span class="ic">💶</span>ক্যাশ</button>
@@ -1042,28 +1063,41 @@ function renderBaki(){
   wrap.innerHTML=list.map(function(k){ return personCard(k,all.indexOf(k)+1); }).join("");
 }
 function khataSheetHtml(kind){
-  var fr=khataFilterRange(kind);
-  var list=khataSerialList(kind,false).filter(function(k){return khataPersonInFilter(k);});
-  if(fr){
-    var arch=khataSerialList(kind,true).filter(function(k){return khataPersonInFilter(k);});
-    list=list.concat(arch);
-  }
-  var total=khataOutstanding(kind);
-  var ft=khataFilterTotals(kind,null);
+  /* Print exactly what is on screen: current tab, চলতি/Archive view,
+     search text, date filter and category filter all respected. */
+  var fr=khataFilterRange(kind), f=khataF(kind);
+  var all=khataSerialList(kind,khataShowArchive);
+  var list=all.filter(function(k){return khataMatches(k,f.query) && khataPersonInFilter(k);});
+  var count=0, inn=0, out=0, balTotal=0;
+  list.forEach(function(k){
+    balTotal+=khataBalance(k);
+    khataFilteredTxns(k).forEach(function(t){ count++;
+      if(t.type==="deposit"||t.type==="given") inn+=n(t.amount); else out+=n(t.amount); });
+  });
   var title=kind==="joma"?"জমার খাতা — এখন কার কত জমা আছে":"বাকির খাতা — এখন কার কাছে কত বাকি আছে";
-  var head='<h2>🏪 IBA5 · '+title+'</h2><p class="muted">তারিখ: '+todayStr()+' · এখন মোট: <b>'+fmt(total)+'</b> · '+list.length+' জন</p>';
-  if(fr||(kind==="baki"&&khataF(kind).category)) head+='<p><b>Filter:'+(fr?' '+fr.from+(fr.to!==fr.from?' → '+fr.to:''):"")+(kind==="baki"&&khataF(kind).category?' · Category: '+esc(khataF(kind).category):"")+'</b> · '+ft.count+' entry · '+ft.people+' জন · ঢুকেছে '+fmt(ft.inn)+' · বের/ফেরত '+fmt(ft.out)+' · নেট '+fmt(ft.net)+(kind==="baki"&&khataF(kind).category?' · এই category-তে মোট বাকি '+fmt(ft.bal):"")+'</p>';
-  return head+
-    (list.length?'<table><tr><th>#</th><th>নাম</th>'+(kind==="baki"?'<th>Category</th>':"")+
-      '<th>প্রথম entry</th><th>শেষ entry</th><th>History'+(fr?' (filter)':'')+'</th><th>এখন আছে</th></tr>'+
-      list.map(function(k,i){
-        var tx=khataFilteredTxns(k);
-        var hist=tx.map(function(t){return t.date+" "+(KHATA_TXN_LABEL[t.type]||t.type)+" "+fmt(n(t.amount))+(t.note?" ("+esc(t.note)+")":"");}).join("<br>");
-        return '<tr><td>'+(i+1)+'</td><td>'+esc(k.name)+(k.archived?' (Archive)':'')+'</td>'+(kind==="baki"?'<td>'+esc(k.category||"")+'</td>':"")+
-          '<td>'+esc((k.txns[0]&&k.txns[0].date)||"")+'</td><td>'+esc((k.txns[k.txns.length-1]&&k.txns[k.txns.length-1].date)||"")+
-          '</td><td style="text-align:left;font-size:13px">'+hist+'</td><td class="num"><b>'+fmt(khataBalance(k))+'</b></td></tr>';
-      }).join("")+'</table>'
-      :'<p>এই filter-এ কারো হিসাব নেই।</p>');
+  var meta="তারিখ: "+todayStr()+" · "+(khataShowArchive?"Archive":"চলতি হিসাব")+
+    " · "+list.length+" জন · "+count+" entry"+
+    " · ঢুকেছে "+fmt(inn)+" · বের/ফেরত "+fmt(out)+" · নেট "+fmt(inn-out);
+  var filt=[];
+  if(fr) filt.push("তারিখ: "+fr.from+(fr.to!==fr.from?" → "+fr.to:""));
+  if(kind==="baki"&&f.category) filt.push("Category: "+f.category);
+  if(f.query&&f.query.trim()) filt.push("Search: "+f.query.trim());
+  var head='<h2>🏪 IBA5 · '+title+'</h2><p class="print-meta">'+esc(meta)+
+    (filt.length?'<br><b>Filter: '+esc(filt.join(" · "))+'</b>':"")+'</p>';
+  if(!list.length) return head+'<p>এই search/filter-এ কিছু মিললো না।</p>';
+  var cols=kind==="baki"?5:4;
+  return head+'<table><thead><tr><th>#</th><th>নাম</th>'+(kind==="baki"?"<th>Category</th>":"")+
+    '<th>History'+(fr?" (filter)":"")+'</th><th class="num">এখন আছে</th></tr></thead><tbody>'+
+    list.map(function(k){
+      var hist=khataFilteredTxns(k).map(function(t){
+        var sign=(t.type==="deposit"||t.type==="given")?"+":"−";
+        return t.date+" · "+(KHATA_TXN_LABEL[t.type]||t.type)+" · "+sign+fmt(n(t.amount))+
+          (t.note?" · "+esc(t.note):""); }).join("<br>");
+      return '<tr><td>'+(all.indexOf(k)+1)+'</td><td>'+esc(k.name)+
+        (k.archived?" (Archive)":"")+'</td>'+(kind==="baki"?"<td>"+esc(k.category||"")+"</td>":"")+
+        '<td class="hist">'+hist+'</td><td class="num"><b>'+fmt(khataBalance(k))+'</b></td></tr>';
+    }).join("")+'</tbody><tfoot><tr><td colspan="'+(cols-1)+'">মোট ('+list.length+' জন)</td>'+
+    '<td class="num">'+fmt(balTotal)+'</td></tr></tfoot></table>';
 }
 
 function monthOf(date){ return date.slice(0,7); }
@@ -1161,10 +1195,10 @@ document.getElementById("nextDayBtn").addEventListener("click",function(){ curre
 document.getElementById("todayBtn").addEventListener("click",function(){ currentDate=todayStr(); renderAll(); });
 document.getElementById("monthInput").addEventListener("change",renderReport);
 document.getElementById("printBtn").addEventListener("click",function(){
-  document.querySelectorAll("section.part").forEach(function(s){ s.removeAttribute("id-print"); });
-  var rep=document.getElementById("part-report"); rep.id="printable"; rep.classList.remove("hidden");
+  renderReport();
+  document.body.classList.remove("printing-khata");
+  document.body.classList.add("printing-report");
   window.print();
-  setTimeout(function(){ rep.id="part-report"; renderAll(); },300);
 });
 [["openingCash","openingCash"],["countedCash","countedCash"],["cashIn","cashIn"],["cashOut","cashOut"]].forEach(function(pair){
   document.getElementById(pair[0]).addEventListener("input",function(e){
@@ -1268,9 +1302,15 @@ document.getElementById("khataFilterCancelBtn").addEventListener("click",functio
 document.addEventListener("keydown",function(e){ if(e.key==="Escape" && khataForm) closeKhataModal(); });
 document.getElementById("khataPdfBtn").addEventListener("click",function(){
   document.getElementById("khataPrint").innerHTML=khataSheetHtml(khataKind);
+  document.body.classList.remove("printing-report");
   document.body.classList.add("printing-khata");
   window.print();
-  setTimeout(function(){ document.body.classList.remove("printing-khata"); },300);
+});
+/* Clean up after the print/PDF dialog closes. The printing-* classes only
+   affect @media print, so the screen is never disturbed while they are set;
+   no timer removes them early (that could blank a slow phone PDF preview). */
+window.addEventListener("afterprint",function(){
+  document.body.classList.remove("printing-khata","printing-report");
 });
 document.getElementById("khataList").addEventListener("click",function(e){
   var tog=e.target.closest("[data-khtoggle]");
@@ -1671,6 +1711,7 @@ var D={
 "জমার খাতা — এখন কার কত জমা আছে":"Deposit Ledger — who has how much deposited now",
 "বাকির খাতা — এখন কার কাছে কত বাকি আছে":"Credit Ledger — who owes how much now","এখন মোট:":"Total now:",
 "প্রথম entry":"First entry","শেষ entry":"Last entry","এখন আছে":"Balance now","এই filter-এ কারো হিসাব নেই।":"No accounts in this filter.",
+"তারিখ:":"Date:","চলতি হিসাব":"Current accounts","মোট (":"Total (",
 "দিনের রিপোর্ট":"Day Report","কোম্পানি cash send gross":"Company cash send gross","Refund ফেরত":"Refund returned",
 "জমা নিলাম / cash ফেরত / send হলো":"Deposit taken / cash returned / sent","বাকি দিলাম / ফেরত পেলাম":"Credit given / repaid",
 "এখন মোট জমা আছে / মোট বাকি পাওনা":"Total deposits now / total credit receivable","অন্য ঢুকেছে / বের হয়েছে":"Other in / out",
