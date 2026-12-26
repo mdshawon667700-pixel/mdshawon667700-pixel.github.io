@@ -279,6 +279,14 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
 
     <!-- 6 SETTINGS -->
     <section class="part hidden" id="part-settings">
+      <div class="card" id="langCard">
+        <h2>🌐 ভাষা / Language</h2>
+        <p class="muted small" style="margin-bottom:10px">অ্যাপের ভাষা বাছুন। Choose the app language.</p>
+        <div class="toolbar">
+          <button class="btn" id="langBnBtn">বাংলা</button>
+          <button class="btn" id="langEnBtn">English</button>
+        </div>
+      </div>
       <div class="card">
         <h2>☁️ Google Sync (দোকানের mail)</h2>
         <p class="muted small" style="margin-bottom:10px">দোকানের official mail দিয়ে login করুন। হিসাব ওই mail-এর Google Drive-এ আলাদা IBA5 file-এ sync হবে, তাই browser clear হলেও আবার login করলে হিসাব ফেরত আসবে। Password এখানে দিতে হয় না, Google-এর নিজের login page খুলবে।</p>
@@ -1556,6 +1564,217 @@ window.IBA5Sync={
   _test:{hashStr,isEmptyState}
 };
 renderStatus();
+</script>
+
+<script>
+/* IBA5 language switch: Bangla (default) / English. Choice in localStorage only,
+   account data and storage keys untouched. Translates UI text nodes, placeholders,
+   titles and alert/confirm/prompt messages; user names/notes are left as typed
+   unless they exactly match a UI phrase. */
+(function(){
+"use strict";
+var LANG_KEY="iba5.lang";
+var lang="bn";
+try{ lang=localStorage.getItem(LANG_KEY)==="en"?"en":"bn"; }catch(e){}
+var D={
+"দোকানের দৈনিক হিসাব":"Daily shop accounts",
+"Settings থেকে দোকানের mail দিয়ে Google login করলে হিসাব ওই mail-এর Drive-এ sync হবে। Login না থাকলে ডেটা এই PC-র ব্রাউজারেই থাকে।":"Log in with the shop mail in Settings and accounts sync to that mail's Drive. Without login, data stays in this PC's browser.",
+"কোম্পানির cash send, payout, ম্যানেজারকে দেওয়া, refund আর জমা/বাকির খাতা নিজে নিজে এই হিসাবে যোগ হয়: জমা নিলে ক্যাশ বাড়ে, জমার cash ফেরত দিলে কমে, বাকি দিলে ক্যাশ কমে, বাকি ফেরত পেলে বাড়ে। জমা থেকে send করলে এখানে cash কাটে না — send-এর হিসাব Company tab-এ বসবে, double হবে না। Card payment ক্যাশে ঢোকে না। ফোন/অ্যাক্সেসরিজের হিসাব দোকানের software-এই থাকে, এখানে নেই।":"Company cash sends, payouts, manager handovers, refunds and the deposit/credit ledger add into this automatically: taking a deposit raises cash, returning deposit cash lowers it, giving credit lowers cash, credit repaid raises it. Sending from a deposit does not cut cash here — the send is entered in the Company tab, no double count. Card payments do not enter cash. Phone/accessories accounts stay in the shop software, not here.",
+"দোকানের official mail দিয়ে login করুন। হিসাব ওই mail-এর Google Drive-এ আলাদা IBA5 file-এ sync হবে, তাই browser clear হলেও আবার login করলে হিসাব ফেরত আসবে। Password এখানে দিতে হয় না, Google-এর নিজের login page খুলবে।":"Log in with the shop's official mail. Accounts sync to a separate IBA5 file in that mail's Google Drive, so even after a browser clear, logging in again brings them back. No password is entered here; Google's own login page opens.",
+"Login ছাড়া entry দিলে সেটা এই PC-তেই থাকবে। অন্য account দিয়ে login করলে আগের account-এর হিসাব নতুন account-এ মিশবে না — cloud-এর হিসাবই main হবে, PC-র আলাদা হিসাব stash-এ রেখে দেওয়া হবে।":"Entries made without login stay on this PC. Logging in with another account will not merge the previous account's accounts into it — the cloud copy is main, and this PC's separate accounts are kept in a stash.",
+"PIN দিলে অ্যাপ খুলতে PIN লাগবে (শেয়ার করা PC-র জন্য ভালো)। Backup file নিজের কাছে রাখলে যেকোনো সময় হিসাব ফেরত আনা যাবে।":"With a PIN set, opening the app needs the PIN (good for a shared PC). Keep the backup file to restore accounts any time.",
+"Dummy test শেষে আসল হিসাব শুরুর আগে ব্যবহার করুন। Reset করলে এই PC-র সব IBA5 হিসাব মুছে যাবে, login থাকলে Google Drive-এর sync file-ও মুছে যাবে। এটা ফেরত আনা যাবে না, তাই আগে Backup ডাউনলোড করে নিন।":"Use after dummy testing, before starting real accounts. Reset deletes all IBA5 accounts on this PC and, if logged in, the Google Drive sync file too. It cannot be undone, so download a backup first.",
+"সকালের ক্যাশ (আগের দিনের ক্লোজিং থেকে আসে, বদলানো যাবে)":"Morning cash (comes from previous day's closing, editable)",
+"নাম আর লিমিট বদলানো যাবে। লিমিট নিজে বসান, শুরুতে ০ থাকে।":"Name and limit can be changed. Enter the limit yourself; it starts at 0.",
+"পরে এখানে phone sale / accessories হিসাব হবে।":"Phone sale / accessories accounts will be here later.",
+"অ্যাপের ভাষা বাছুন।":"Choose the app language.",
+"PIN দিয়ে খুলুন":"Unlock with PIN","PIN ভুল হয়েছে, আবার চেষ্টা করুন":"Wrong PIN, try again",
+"ক্যাশ হিসাব":"Cash Accounts","কোম্পানি ক্রেডিট":"Company Credit","বাকি / জমা":"Credit / Deposit","বাকি/জমা":"Credit/Deposit",
+"মোবাইল / অ্যাক্সেসরিজ":"Mobile / Accessories","দিন / মাসের রিপোর্ট":"Day / Month Report",
+"আগের দিন":"Previous day","পরের দিন":"Next day","আজকের ক্যাশ":"Today's Cash","সকালের ক্যাশ":"Morning cash",
+"রাতে গুনে পাওয়া ক্যাশ":"Cash counted at night","গুনে বসান":"Count and enter","অন্য ক্যাশ ঢুকেছে":"Other cash in",
+"অন্য ক্যাশ বের হয়েছে":"Other cash out","যেমন খরচ":"e.g. expenses","নোট (ঐচ্ছিক)":"Note (optional)",
+"আজকের কোনো নোট থাকলে লিখুন":"Write any note for today","কোম্পানি / লিমিট সেটিং":"Company / Limit Settings",
+"নতুন কোম্পানি":"New Company","নাম বা টাকার পরিমাণ লিখুন":"Type name or amount","Search মুছুন":"Clear search",
+"নতুন Entry":"New Entry","Filter বন্ধ":"Close Filter","মাস বাছুন":"Choose month",
+"Google Sync (দোকানের mail)":"Google Sync (shop mail)","Login করা নেই — হিসাব শুধু এই PC-তে আছে।":"Not logged in — accounts are only on this PC.",
+"Google দিয়ে login":"Log in with Google","এখন sync করুন":"Sync now","Backup ও PIN":"Backup & PIN",
+"Backup ডাউনলোড (JSON)":"Download Backup (JSON)","Backup ফেরত আনা":"Restore Backup","PIN সেট / বদল":"Set / Change PIN",
+"এখন লক করুন":"Lock now","Reset — সব হিসাব মুছে ফেলা":"Reset — delete all accounts","নিশ্চিত করতে RESET লিখুন":"Type RESET to confirm",
+"PIN লিখুন":"Enter PIN","আগে Backup ডাউনলোড":"Download Backup first","সব হিসাব Reset করুন":"Reset all accounts",
+"ক্যাশ":"Cash","কোম্পানি":"Company","মোবাইল":"Mobile","রিপোর্ট":"Report","জমা":"Deposit","বাকি":"Credit",
+"জমা রাখলো":"Deposit received","Send / transfer হলো":"Sent / transferred","Cash নিয়ে গেল":"Cash taken back",
+"বাকি দিলাম":"Credit given","বাকি ফেরত পেলাম":"Credit repaid","দিন বন্ধ (lock) করা আছে":"day is closed (locked)",
+"কারণ লিখে খুলুন":"Unlock with a reason","বন্ধ দিনে হিসাব বদলানো যাবে না, adjustment দিতে হলে আগে খুলুন।":"A closed day cannot be changed; unlock first to make an adjustment.",
+"দিন খোলা আছে":"day is open","দিন বন্ধ করুন (closing snapshot)":"Close day (closing snapshot)",
+"বন্ধ করলে কালকের opening limit/cash এই closing থেকে আসবে।":"Closing makes tomorrow's opening limit/cash come from this closing.",
+"দিন বন্ধ করবেন? Closing snapshot জমা হবে, পরে বদলাতে কারণ লিখে খুলতে হবে।":"Close the day? A closing snapshot will be saved; changing later needs unlocking with a reason.",
+"দিন বন্ধ হলো, closing snapshot জমা হয়েছে":"Day closed, closing snapshot saved","দিন খোলার কারণ লিখুন:":"Write the reason for unlocking:",
+"দিন খোলা হলো, কারণ audit-এ রইলো":"Day unlocked, reason kept in audit",
+"আজ ক্যাশে নেট (কোম্পানি)":"Cash net today (companies)","রাতে ক্যাশ থাকার কথা":"Cash expected at night",
+"ম্যানেজারকে দেওয়ার বাকি":"Still to hand to manager","বেশি জমা / কোম্পানি পাওনা":"Excess deposit / company receivable",
+"আগের দিন থেকে":"from previous day","কোম্পানি cash send (principal+fee)":"Company cash send (principal+fee)",
+"কোম্পানি payout":"Company payout","ম্যানেজারকে দেওয়া":"Handed to manager","Refund/cancel ক্যাশ ফেরত":"Refund/cancel cash returned",
+"কোম্পানি ফেরত দিলো (ক্যাশে)":"Company returned (in cash)","জমা নিলাম (ক্যাশে ঢুকলো, customer-এর টাকা)":"Deposit taken (entered cash, customer's money)",
+"জমার cash ফেরত দিলাম":"Deposit cash returned","জমা থেকে send হলো (ক্যাশ কাটে না, Company tab-এ হিসাব)":"Sent from deposit (cash not cut, entered in Company tab)",
+"কাস্টমার বাকি দিলাম (ক্যাশ থেকে গেল)":"Customer credit given (left cash)","বাকি ফেরত পেলাম (ক্যাশে ঢুকলো)":"Credit repaid (entered cash)",
+"এখন জমা আছে (customer-দের টাকা হাতে)":"Deposits held now (customers' money in hand)","এখন বাকি পাওনা আছে":"Credit receivable now",
+"Card POS bank-এ পাওনা (ক্যাশে না)":"Card POS receivable in bank (not cash)",
+"রাতে ক্যাশ গুনে উপরে বসান, কম-বেশি এখানে দেখাবে।":"Count the cash at night and enter it above; any difference shows here.",
+"ক্যাশ ঠিক মিলেছে":"Cash matches exactly","কম আছে (গোনা":"short (counted","বেশি আছে (গোনা":"over (counted",
+"বাকি রইলো":"Remaining","সব জমা হয়েছে":"All deposited","দেওয়ার চেয়ে বেশি confirm":"Confirmed more than handed",
+"Cash send €2,000 বা বেশি — Italy-তে agent দিয়ে cash transfer-এ restriction আছে, নিয়ম মেনে করুন।":"Cash send €2,000 or more — cash transfers through agents are restricted in Italy, follow the rules.",
+"বাকি লিমিট minus হয়ে গেছে, send আটকে যেতে পারে।":"Remaining limit has gone negative; sends may be blocked.",
+"জমা confirm, ম্যানেজারকে দেওয়ার চেয়ে বেশি — বেশি জমা হিসেবে ধরা হয়েছে, receipt মিলিয়ে দেখুন।":"Deposit confirmed is more than handed to manager — counted as excess deposit; check the receipt.",
+"বাকি না থাকলেও ম্যানেজারকে দেওয়া বসানো আছে — বেশি জমা হবে।":"A manager handover is entered although nothing is owed — it will become excess deposit.",
+"Portal মিল:":"Portal match:","মিলেছে":"matched","পার্থক্য":"difference","কমিশন":"Commission","বাকি লিমিট":"Remaining limit",
+"ম্যানেজারকে দিলাম":"Handed to manager","জমা confirm":"Deposit confirmed","কোম্পানি ফেরত":"Company return",
+"Receiver tick / sign পেয়েছি":"Receiver tick / sign received","আজ কোনো handover/deposit event নেই।":"No handover/deposit event today.",
+"কালকে শেষ লিমিট":"Yesterday's closing limit","জমা দিতে দিসি (confirm বাকি)":"Given for deposit (confirmation pending)",
+"আজ জমা confirm হইছে":"Deposit confirmed today","বেশি জমা":"Excess deposit","লিমিট":"Limit","এখন বাকি লিমিট":"Remaining limit now",
+"ম্যানেজারকে দিতে বাকি":"Still to hand to manager","কমিশন (আলাদা, মূল হিসাবে না)":"Commission (separate, not in main accounts)",
+"Send সংখ্যা":"Send count","Payout (ক্যাশ থেকে গেল)":"Payout (left cash)","Payout সংখ্যা":"Payout count","Card সংখ্যা":"Card count",
+"কমিশন মোট (আলাদা)":"Total commission (separate)","Refund/cancel ফেরত":"Refund/cancel return","কোম্পানি ফেরত দিলো (মোট)":"Company returned (total)",
+"তার মধ্যে ক্যাশে পেলাম":"Of that, received in cash","Adjustment-এর কারণ লিখুন:":"Write the adjustment reason:",
+"ম্যানেজারকে দিলাম (আজ মোট)":"Handed to manager (today total)","জমা confirm হলো (আজ মোট)":"Deposit confirmed (today total)",
+"সব দিলাম":"Hand over all","সব জমা confirm":"Confirm all deposits",
+"Card দোকানের POS: কোম্পানিকে দিতে হবে, bank-এ পাওনা":"Card on shop POS: owed to company, receivable in bank",
+"Card সরাসরি company credit: ক্যাশ/বাকিতে ধরা হয় না":"Card direct company credit: not counted in cash/owed",
+"Portal-এর সঙ্গে মিলান":"Match with Portal","Portal কমিশন":"Portal commission","Portal বাকি লিমিট":"Portal remaining limit",
+"ধরন":"Type","টাকা (€)":"Amount (€)","নোটের হিসাব (ঐচ্ছিক)":"Denominations (optional)","যেমন 100×5, 50×2":"e.g. 100×5, 50×2",
+"Receipt ref (ঐচ্ছিক)":"Receipt ref (optional)","Event যোগ করুন":"Add Event","কোম্পানির নাম":"Company name",
+"লিমিট (€) — আজ থেকে":"Limit (€) — from today","সরাসরি company credit":"Direct company credit","দোকানের POS (bank-এ আসে)":"Shop POS (comes to bank)",
+"বিকাশ / নগদ":"bKash / Nagad","বাতিল":"Cancel","Save করুন":"Save","দিন বন্ধ আছে, আগে কারণ লিখে খুলুন":"Day is closed; unlock with a reason first",
+"নতুন জমা":"New Deposit","নতুন বাকি":"New Credit","তারিখ":"Date","নাম":"Name","কার নামে":"Whose name",
+"Custom category (চাইলে লিখুন)":"Custom category (write if wanted)","নতুন category-র নাম":"New category name",
+"কী জন্য (নোট)":"What for (note)","যেমন rate বাড়লে পাঠাবেন":"e.g. will send when rate rises","নোট / কারণ":"Note / reason",
+"কারণ লিখুন":"Write the reason","শুধু নাম লিখুন, customer-এর ডকুমেন্ট/পরিচয় নম্বর লিখবেন না।":"Write the name only; do not write customer document/ID numbers.",
+"তারিখ থেকে":"Date from","তারিখ পর্যন্ত (একদিনের জন্য খালি রাখুন বা একই তারিখ দিন)":"Date to (leave empty or same date for one day)",
+"সব category":"All categories","Filter করুন":"Apply Filter","Filter মুছুন (সব দেখান)":"Clear Filter (show all)",
+"এখন জমা আছে":"Deposit held now","বাকি আছে":"Credit outstanding","আরো জমা রাখলো":"More deposit received",
+"আরো বাকি দিলাম":"More credit given","কী হলো":"What happened","ছোট করে লিখুন":"Write briefly",
+"Send হলে এখানে cash কাটবে না — send-এর হিসাব Company tab-এ বসান, double হবে না। Cash নিয়ে গেলে main cash থেকে কমবে।":"Sending does not cut cash here — enter the send in the Company tab, no double count. Cash taken back reduces main cash.",
+"আগে নাম লিখুন":"Write the name first","টাকার পরিমাণ বসান":"Enter the amount","জমা যোগ হলো":"Deposit added","বাকি যোগ হলো":"Credit added",
+"এখন আছে":"Balance now","তার চেয়ে বেশি":"more than that","বসাচ্ছেন। নিশ্চিত?":"You are entering. Sure?",
+"হিসাব শেষ, Archive-এ গেল":"Settled, moved to Archive","Entry যোগ হলো, এখন":"Entry added, now",
+"টাকার পরিমাণ ঠিক বসান":"Enter a correct amount","Entry edit সেভ হলো":"Entry edit saved","Edit সেভ হলো":"Edit saved",
+"মুছুন":"Delete","আরো জমা":"More Deposit","Send হলো":"Sent","Cash নিয়ে গেল":"Cash Taken Back","আরো বাকি":"More Credit",
+"ফেরত পেলাম":"Repaid","Click করলে history খুলবে/বন্ধ হবে":"Click to open/close history","এখনো বাকি আছে":"Credit still outstanding",
+"Archive · শেষ":"Archive · finished","প্রথম entry":"first entry","মোট":"total","filter-এ":"in filter",
+"চলতি হিসাব":"Current Accounts","মোট জমা আছে (customer-দের টাকা)":"Total deposits held (customers' money)","মোট বাকি পাওনা":"Total credit receivable",
+"জমা: customer টাকা রেখে যায়, পরে send বা cash ফেরত। আজ জমা নিলাম":"Deposit: customer leaves money, later sent or cash returned. Taken today",
+"send হলো":"sent","cash ফেরত":"cash returned","বাকি: আজ দিলাম":"Credit: given today","আজ ফেরত পেলাম":"repaid today",
+"পুরো ফেরত পেলে Archive-এ যাবে।":"Fully repaid goes to Archive.","জন":"people","ঢুকেছে":"in","বের/ফেরত":"out/returned","নেট":"net",
+"এই category-তে মোট বাকি":"total credit in this category","এই search/filter-এ কিছু মিললো না।":"Nothing matched this search/filter.",
+"Archive-এ কিছু নেই।":"Nothing in Archive.","কারো জমা নেই। নতুন Entry দিয়ে শুরু করুন।":"No deposits. Start with New Entry.",
+"কারো কাছে বাকি নেই। নতুন Entry দিয়ে শুরু করুন।":"No credit outstanding. Start with New Entry.",
+"জমার খাতা — এখন কার কত জমা আছে":"Deposit Ledger — who has how much deposited now",
+"বাকির খাতা — এখন কার কাছে কত বাকি আছে":"Credit Ledger — who owes how much now","এখন মোট:":"Total now:",
+"প্রথম entry":"First entry","শেষ entry":"Last entry","এখন আছে":"Balance now","এই filter-এ কারো হিসাব নেই।":"No accounts in this filter.",
+"দিনের রিপোর্ট":"Day Report","কোম্পানি cash send gross":"Company cash send gross","Refund ফেরত":"Refund returned",
+"জমা নিলাম / cash ফেরত / send হলো":"Deposit taken / cash returned / sent","বাকি দিলাম / ফেরত পেলাম":"Credit given / repaid",
+"এখন মোট জমা আছে / মোট বাকি পাওনা":"Total deposits now / total credit receivable","অন্য ঢুকেছে / বের হয়েছে":"Other in / out",
+"রাতে গুনে পাওয়া":"Counted at night","কোম্পানি ৫-নম্বর হিসাব":"Company 5-Number Accounts","জমা দিতে দিসি":"Given for deposit",
+"আজ confirm":"Confirmed today","মাসের রিপোর্ট":"Month Report","ম্যানেজারকে":"To manager","বাকি রইলো*":"Remaining*",
+"বেশি জমা*":"Excess deposit*","বাকি লিমিট*":"Remaining limit*","আজকের তারিখ":"today's date",
+"পর্যন্ত হিসাব, আগের মাসের বকেয়া/বেশি জমা থাকলে সেটাও ধরা আছে।":"accounts up to here; any previous month's owed/excess is included.",
+"মাসে জমা নিলাম":"Deposits taken this month","মাসে জমা send/cash ফেরত":"Deposit sent/cash returned this month",
+"মাসে বাকি দিলাম":"Credit given this month","মাসে বাকি ফেরত পেলাম":"Credit repaid this month","দিন অনুযায়ী":"By day",
+"বাকি নেট":"Credit net","ক্যাশ থাকার কথা":"Cash expected","গুনে পাওয়া":"Counted","কম-বেশি":"Difference",
+"সেভ হয়নি! Backup ডাউনলোড করে রাখুন":"Not saved! Download a backup","দেওয়া মোট":"handed total","বসানো হলো":"entered",
+"Event-এর টাকার পরিমাণ বসান":"Enter the event amount","event যোগ হলো":"event added","নতুন কোম্পানি যোগ হলো, নাম আর লিমিট বসান":"New company added; enter name and limit",
+"এই entry মুছে ফেলবেন?":"Delete this entry?","Entry মুছে গেল":"Entry deleted","Backup ডাউনলোড হলো":"Backup downloaded",
+"Backup ফেরত আনলে এখনকার হিসাব বদলে যাবে। নিশ্চিত?":"Restoring a backup will replace current accounts. Sure?",
+"Backup ফেরত আনা হলো":"Backup restored","এই ফাইলটা ঠিক Backup না":"This file is not a valid backup",
+"নতুন PIN লিখুন (খালি রাখলে PIN উঠে যাবে):":"Write new PIN (leave empty to remove PIN):","PIN লিখুন (কমপক্ষে ৪ সংখ্যা):":"Write PIN (at least 4 digits):",
+"PIN তুলে দেবেন?":"Remove the PIN?","PIN উঠে গেল":"PIN removed","PIN কমপক্ষে ৪ সংখ্যার হতে হবে":"PIN must be at least 4 digits",
+"আবার একই PIN লিখুন:":"Write the same PIN again:","দুইবার PIN মিললো না":"The two PINs did not match","PIN সেট হলো":"PIN set",
+"Login আছে":"Logged in","কিন্তু sync-এর অনুমতি শেষ — Settings থেকে আবার login/sync করুন। হিসাব PC-তে সেভ আছে।":"but sync permission ended — log in/sync again from Settings. Accounts are saved on this PC.",
+"Sync হয়নি":"Sync failed","হিসাব PC-তে সেভ আছে, পরে আবার sync করুন।":"Accounts are saved on this PC; sync again later.",
+"sync check হচ্ছে…":"checking sync…","এই PC-র হিসাব অন্য account-এর ছিল। এই account":"This PC's accounts belonged to another account. This account",
+"-এর Drive-এ কোনো IBA5 হিসাব নেই।":"'s Drive has no IBA5 accounts.",
+"OK = এই PC-র হিসাব এই account-এ upload করুন।":"OK = upload this PC's accounts to this account.",
+"Cancel = upload করবেন না, হিসাব শুধু PC-তে থাকবে।":"Cancel = do not upload; accounts stay only on this PC.",
+"PC-র হিসাব upload করা হয়নি, আলাদা রাখা আছে।":"PC accounts were not uploaded; kept separate.",
+"Google থেকে হিসাব ফেরত আনা হলো":"Accounts restored from Google","PC-র আলাদা হিসাব stash-এ রাখা আছে":"PC's separate accounts are kept in stash",
+"Sync check হয়নি":"Sync check failed","হিসাব PC-তে সেভ আছে।":"Accounts are saved on this PC.",
+"Login হয়নি":"Login failed","হিসাব PC-তেই আছে, আবার চেষ্টা করুন।":"Accounts are on this PC; try again.",
+"Logout হয়েছে — হিসাব এই PC-তে আছে, Google-এ sync হবে না login না করা পর্যন্ত।":"Logged out — accounts are on this PC and will not sync to Google until login.",
+"PIN ভুল হয়েছে, Reset হয়নি।":"Wrong PIN; Reset did not happen.",
+"সত্যিই সব IBA5 হিসাব মুছে ফেলবেন?":"Really delete all IBA5 accounts?",
+"Google Drive-এর sync file-ও মুছে যাবে।":"The Google Drive sync file will also be deleted.",
+"Login নেই, তাই শুধু এই PC-র হিসাব মুছবে, Google-এ কিছু থাকলে সেটা থাকবে।":"Not logged in, so only this PC's accounts will be deleted; anything in Google stays.",
+"Backup না নিলে ফেরত আনা যাবে না।":"Without a backup it cannot be restored.",
+"Google অনুমতি পাওয়া যায়নি, Reset হয়নি।":"Google permission not received; Reset did not happen.",
+"Reset হয়েছে":"Reset done","নতুন হিসাব শুরু করুন।":"Start new accounts.","Reset হয়ে গেছে। এখন নতুন হিসাব শুরু করা যাবে।":"Reset done. You can start new accounts now.",
+"Reset হয়নি":"Reset failed","হিসাব আগের মতোই আছে।":"Accounts are unchanged.",
+"sync করতে Settings থেকে":"to sync, from Settings","চাপুন (Google অনুমতি লাগবে)।":"press (Google permission needed).",
+"আজ জমা নিলাম":"taken today","জমা আছে":"deposit held","আজ":"Today","খুলুন":"Unlock","ভাষা":"Language","নোট":"Note"
+};
+var DIGITS={"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};
+var keys=Object.keys(D).sort(function(a,b){return b.length-a.length;});
+function tr(s){
+  if(!s || lang!=="en") return s;
+  var out=s;
+  for(var i=0;i<keys.length;i++){ if(out.indexOf(keys[i])!==-1) out=out.split(keys[i]).join(D[keys[i]]); }
+  out=out.replace(/[০-৯]/g,function(c){return DIGITS[c];});
+  return out;
+}
+function translateNode(root){
+  if(lang!=="en"||!root) return;
+  var walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:function(n){
+    var p=n.parentElement;
+    if(!p||p.closest("script,style,textarea")) return NodeFilter.FILTER_REJECT;
+    return /[\u0980-\u09FF]/.test(n.nodeValue)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;
+  }});
+  var nodes=[]; while(walker.nextNode()) nodes.push(walker.currentNode);
+  nodes.forEach(function(n){ n.nodeValue=tr(n.nodeValue); });
+  root.querySelectorAll&&root.querySelectorAll("[placeholder],[title],[aria-label]").forEach(function(el){
+    ["placeholder","title","aria-label"].forEach(function(a){
+      var v=el.getAttribute(a); if(v&&/[\u0980-\u09FF]/.test(v)) el.setAttribute(a,tr(v));
+    });
+  });
+}
+var observer=null;
+function apply(){
+  document.documentElement.lang=lang==="en"?"en":"bn";
+  var bn=document.getElementById("langBnBtn"), en=document.getElementById("langEnBtn");
+  if(bn) bn.classList.toggle("primary",lang==="bn");
+  if(en) en.classList.toggle("primary",lang==="en");
+  if(lang!=="en") return;
+  if(observer) observer.disconnect();
+  translateNode(document.body);
+  document.title=tr(document.title);
+  if(observer) observer.observe(document.body,{childList:true,subtree:true,characterData:true});
+}
+function setLang(next){
+  try{ localStorage.setItem(LANG_KEY,next); }catch(e){}
+  if(next==="bn"&&lang==="en"){ location.reload(); return; }
+  lang=next; apply();
+}
+var bnBtn=document.getElementById("langBnBtn"), enBtn=document.getElementById("langEnBtn");
+if(bnBtn) bnBtn.addEventListener("click",function(){ setLang("bn"); });
+if(enBtn) enBtn.addEventListener("click",function(){ setLang("en"); });
+if(lang==="en"){
+  var _alert=window.alert,_confirm=window.confirm,_prompt=window.prompt;
+  window.alert=function(m){ return _alert(tr(String(m))); };
+  window.confirm=function(m){ return _confirm(tr(String(m))); };
+  window.prompt=function(m,d){ return _prompt(tr(String(m)),d); };
+  observer=new MutationObserver(function(muts){
+    observer.disconnect();
+    muts.forEach(function(m){
+      if(m.type==="characterData"&&/[\u0980-\u09FF]/.test(m.target.nodeValue)) m.target.nodeValue=tr(m.target.nodeValue);
+      m.addedNodes&&m.addedNodes.forEach(function(n){
+        if(n.nodeType===3&&/[\u0980-\u09FF]/.test(n.nodeValue)) n.nodeValue=tr(n.nodeValue);
+        else if(n.nodeType===1) translateNode(n);
+      });
+    });
+    observer.observe(document.body,{childList:true,subtree:true,characterData:true});
+  });
+  apply();
+} else { apply(); }
+window.IBA5Lang={get:function(){return lang;},set:setLang,translate:tr};
+})();
 </script>
 </body>
 </html>
