@@ -121,20 +121,19 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
 @media (max-width:460px){.grid.c2,.grid.c3,.grid.c4{grid-template-columns:1fr 1fr}.tile .v{font-size:19px}}
 
 /* bKash/Nagad tab: uploaded terminal app, fully isolated in an iframe.
-   Full-page (2026-12-27, Shawon's photo): the tab uses the whole content
-   width and the iframe auto-grows to the embedded app's full content
-   height, so there is no inner scrollbar — the outer page scrolls once.
-   Slightly smaller (2026-12-27): embedded app zoomed to 92% in
-   bkashInjectFullPage so the dashboard fits his shop PC screen better
-   and the bottom is not cut off; extra bottom padding below. */
-.main.bkash-full{max-width:none;padding:10px 16px 36px}
-.main.bkash-full .topbar{margin-bottom:8px}
-.main.bkash-full .topbar h1{font-size:20px}
-.bkash-frame-wrap{background:#f2f2f7;border:0;border-radius:12px;overflow:hidden;margin:0}
-#bkashFrame{display:block;width:100%;height:calc(100dvh - 110px);min-height:560px;border:0;background:#f2f2f7;overflow:hidden}
+   Full-size (2026-12-27, Shawon): no IBA5 title/date row on this tab,
+   the terminal uses the WHOLE page area and scales UP (see
+   bkashZoomForWidth) so text/buttons are big — the centred narrow
+   column made everything small. Hard limit: nothing outside the
+   display, no right cut-off, no horizontal scroll. The iframe
+   auto-grows to the full content height, outer page scrolls once. */
+.main.bkash-full{max-width:none;padding:0 0 28px}
+.main.bkash-full .topbar{display:none}
+.bkash-frame-wrap{background:#f2f2f7;border:0;border-radius:0;overflow:hidden;margin:0}
+#bkashFrame{display:block;width:100%;height:calc(100dvh - 28px);min-height:560px;border:0;background:#f2f2f7;overflow:hidden}
 @media (max-width:820px){
-  .main.bkash-full{padding:8px 8px 112px}
-  #bkashFrame{min-height:520px;border-radius:8px}
+  .main.bkash-full{padding:0 0 112px}
+  #bkashFrame{min-height:520px}
 }
 .subtabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
 .subtab{padding:14px;border-radius:14px;border:2px solid var(--line);background:#fff;font-weight:800;font-size:18px;cursor:pointer;color:var(--muted)}
@@ -1532,14 +1531,18 @@ function bkashFrameHtml(){
    inner scroll areas open up, then grow the iframe to the full content
    height. The outer page scrolls once; no inner scrollbar. */
 var bkashFitTimer=null, bkashModalScrollY=null;
-var BKASH_ZOOM=0.92; /* max zoom; fitBkashFrame lowers it when the
-   container is narrow so the centred column never cuts on the right */
+var BKASH_ZOOM=1; /* fitBkashFrame recomputes from container width */
 function bkashZoomForWidth(w,viewportW){
-  if(!w || (viewportW && viewportW<=820)) return 0.92; /* phone: stacked */
-  /* Design width ~1240 CSS px (terminal sidebar + centred ~900px column
-     + side margins, like the original bkash.html). Scale down to fit the
-     actual container, never above the 92% height fit. */
-  return Math.max(0.58, Math.min(0.92, (w-16)/1240));
+  if(!w) return 1;
+  if(viewportW && viewportW<=820) return 1; /* phone: stacked, full size */
+  /* Full-page fluid layout: the terminal sidebar + dashboard stretch
+     to the container (no fixed design width), so zoom scales the whole
+     UI up as the window allows — about 96% on a 1280px PC with the IBA5
+     menu open, ~103% at 1440px open, ~106-108% with the menu collapsed
+     (⋮). Floor 0.96 keeps text/buttons big (menu1 shrank to ~0.79);
+     cap 1.08. Fluid grids (minmax(0,1fr)) + overflow-x hidden mean
+     nothing can spill outside the display at any of these zooms. */
+  return Math.max(0.96, Math.min(1.08, w/1120));
 }
 function bkashInjectFullPage(doc){
   if(!doc || doc.getElementById("iba5-fullpage-style")) return;
@@ -1548,11 +1551,11 @@ function bkashInjectFullPage(doc){
     "html{zoom:"+BKASH_ZOOM+"}"+
     "html,body{min-height:0!important;height:auto!important;overflow-x:hidden!important;max-width:100%!important}"+
     "body{align-items:stretch!important;width:100%!important}"+
-    /* Centred column like the original bkash.html: ~900px max, equal
-       margins both sides, never stretched full-bleed, never cut right. */
-    ".sidebar{overflow:visible!important;height:auto!important;width:230px!important;flex:0 0 230px!important}"+
+    /* Full page: dashboard fills the whole width (no centred narrow
+       column, no big side margins), fluid grids so nothing cuts off. */
+    ".sidebar{overflow:visible!important;height:auto!important;width:240px!important;flex:0 0 240px!important}"+
     ".main-wrapper{overflow:visible!important;height:auto!important;flex:1 1 auto!important;min-width:0!important}"+
-    ".content-container{max-width:900px!important;width:100%!important;margin:0 auto!important;padding:16px 20px!important}"+
+    ".content-container{max-width:none!important;width:100%!important;margin:0!important;padding:18px 22px!important}"+
     ".top-header{padding:6px 20px!important;gap:10px!important;flex-wrap:wrap!important;height:auto!important;min-height:52px!important}"+
     ".kpi-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.5fr)!important}"+
     ".form-row,.bonus-grid-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}"+
@@ -3603,7 +3606,7 @@ window.SDH={getState:function(){return state;},
   companyPos:companyPos,openingPos:openingPos,companyDayNetCash:companyDayNetCash,bakiDayNet:bakiDayNet,sendGross:sendGross,cardGross:cardGross,migrate:migrate,
   cashExpected:cashExpected,bakiBalances:bakiBalances,khataBalance:khataBalance,khataDayNet:khataDayNet,khataOutstanding:khataOutstanding,bakiOutstandingSplit:bakiOutstandingSplit,isBkashNagadCategory:isBkashNagadCategory,bakiTotals:bakiTotals,khataSerialList:khataSerialList,personCard:personCard,personRowMeta:personRowMeta,khataSheetHtml:khataSheetHtml,refreshArchived:refreshArchived,khataLiveTxns:khataLiveTxns,khataDeletedList:khataDeletedList,khataTotals:khataTotals,
   setDate:function(d){currentDate=d;renderAll();},renderAll:renderAll,
-  setPart:function(p){currentPart=p;renderAll();},toast:toast,bkashSnapshot:bkashSnapshot,bkashApplyData:bkashApplyData,bkashClearData:bkashClearData,bkashHasData:bkashHasData,BKASH_KEYS:BKASH_KEYS,ensureBkashFrame:ensureBkashFrame,fitBkashFrame:fitBkashFrame,weeklyBackupDue:weeklyBackupDue,weeklyNextDue:weeklyNextDue,backupKhataSheetHtml:backupKhataSheetHtml,backupSummarySheetHtml:backupSummarySheetHtml,openBackupCenter:openBackupCenter,markBackupItemDone:markBackupItemDone};
+  setPart:function(p){currentPart=p;renderAll();},toast:toast,bkashSnapshot:bkashSnapshot,bkashApplyData:bkashApplyData,bkashClearData:bkashClearData,bkashHasData:bkashHasData,BKASH_KEYS:BKASH_KEYS,ensureBkashFrame:ensureBkashFrame,fitBkashFrame:fitBkashFrame,bkashZoom:function(){return BKASH_ZOOM;},bkashZoomForWidth:bkashZoomForWidth,weeklyBackupDue:weeklyBackupDue,weeklyNextDue:weeklyNextDue,backupKhataSheetHtml:backupKhataSheetHtml,backupSummarySheetHtml:backupSummarySheetHtml,openBackupCenter:openBackupCenter,markBackupItemDone:markBackupItemDone};
 </script>
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
