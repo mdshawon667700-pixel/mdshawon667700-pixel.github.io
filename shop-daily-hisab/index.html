@@ -127,6 +127,11 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
 .person .ptotal{font-size:22px;font-weight:800;white-space:nowrap}
 .person .chev{color:var(--muted);font-weight:800;flex:0 0 auto}
 .person .pbody{padding:0 14px 14px;border-top:1px dashed var(--line)}
+.person.pinned{border-color:var(--green2);background:#f4fbf6}
+.person .pheadrow{display:flex;align-items:stretch}
+.person .pheadrow .pheadbtn{flex:1;min-width:0;width:auto;background:transparent}
+.person .pinbtn{flex:0 0 auto;align-self:center;margin-right:10px;white-space:nowrap}
+.person .pinbtn.on{background:var(--green);color:#fff;border-color:var(--green)}
 .khata-filter{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:4px;width:100%}
 .khata-filter>div{min-width:0;width:100%}
 .khata-filter label{font-size:15px;color:var(--ink);font-weight:800;margin-bottom:6px}
@@ -294,7 +299,7 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
           </div>
         </div>
       </div>
-      <p class="muted small">Company tab-এ আজ কত credit কাজ করলেন সেটা ক্যাশে ঢুকেছে ধরা হয়, আর আজ কত pay করলেন সেটা ক্যাশ থেকে বের হয়েছে ধরা হয়। জমা নিলে ক্যাশ বাড়ে, জমার cash ফেরত দিলে কমে, বাকি দিলে ক্যাশ কমে, বাকি ফেরত পেলে বাড়ে।</p>
+      <p class="muted small">Company tab-এ আজ কত credit কাজ করলেন সেটা ক্যাশে ঢুকেছে ধরা হয়, আর আজ কত pay করলেন সেটা ক্যাশ থেকে বের হয়েছে ধরা হয়। জমা নিলে ক্যাশ বাড়ে, জমার cash ফেরত দিলে কমে, Main Cash-এর বাকি দিলে ক্যাশ কমে, ফেরত পেলে বাড়ে। বিকাশ/নগদ category-র বাকি আলাদা box-এর হিসাব, Main Cash-এ ঢোকে না, কমেও না।</p>
     </section>
 
     <!-- 2 COMPANY -->
@@ -320,7 +325,7 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
         <button class="subtab" id="khataTabJoma">💰 জমা</button>
         <button class="subtab" id="khataTabBaki">📒 বাকি</button>
       </div>
-      <div class="tiles no-print" id="khataTiles" style="grid-template-columns:repeat(2,1fr)"></div>
+      <div class="tiles no-print" id="khataTiles" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
       <div class="card no-print">
         <div class="khata-toolbar">
           <div class="search"><input type="text" id="khataSearch" placeholder="🔍 নাম বা টাকার পরিমাণ লিখুন…" autocomplete="off"><button type="button" class="btn search-clear" id="khataSearchClearBtn" title="Search মুছুন">✕ Clear</button></div>
@@ -642,19 +647,31 @@ function refreshArchived(k){
   } else { k.archived=false; k.archivedDate=null; }
   return k;
 }
+/* bKash/Nagad credit lives in its own cash box, totally separate from
+   Main Cash: given/repaid there never move Main Cash expected/closing.
+   Recognise spelling variants so a custom category cannot silently mix in. */
+function isBkashNagadCategory(category){
+  var c=String(category||"").toLowerCase();
+  if(c.indexOf("বিকাশ")>=0 || c.indexOf("নগদ")>=0) return true;
+  var latin=c.replace(/[^a-z]/g,"");
+  return latin.indexOf("bkash")>=0 || latin.indexOf("nagad")>=0;
+}
 function khataDayNet(date){
-  var o={jomaIn:0,jomaCashBack:0,jomaSent:0,bakiGiven:0,bakiRepaid:0};
+  var o={jomaIn:0,jomaCashBack:0,jomaSent:0,bakiGiven:0,bakiRepaid:0,bkashGiven:0,bkashRepaid:0};
   (state.khata||[]).forEach(function(k){ (k.txns||[]).forEach(function(t){
     if(t.date!==date) return;
     if(t.type==="deposit") o.jomaIn+=n(t.amount);
     else if(t.type==="cashback") o.jomaCashBack+=n(t.amount);
     else if(t.type==="sent") o.jomaSent+=n(t.amount);
-    else if(t.type==="given") o.bakiGiven+=n(t.amount);
-    else if(t.type==="repaid") o.bakiRepaid+=n(t.amount);
+    else if(t.type==="given"){ if(k.kind==="baki"&&isBkashNagadCategory(k.category)) o.bkashGiven+=n(t.amount); else o.bakiGiven+=n(t.amount); }
+    else if(t.type==="repaid"){ if(k.kind==="baki"&&isBkashNagadCategory(k.category)) o.bkashRepaid+=n(t.amount); else o.bakiRepaid+=n(t.amount); }
   }); });
   Object.keys(o).forEach(function(key){o[key]=r2(o[key]);});
-  /* sent settlement: no cash movement here (company send entered in Company tab) */
+  /* sent settlement: no cash movement here (company send entered in Company tab).
+     bKash/Nagad given/repaid: separate box, no Main Cash movement either. */
   o.netCash=r2(o.jomaIn-o.jomaCashBack-o.bakiGiven+o.bakiRepaid);
+  o.bkashNet=r2(o.bkashRepaid-o.bkashGiven);
+  o.allBakiGiven=r2(o.bakiGiven+o.bkashGiven); o.allBakiRepaid=r2(o.bakiRepaid+o.bkashRepaid);
   o.given=o.bakiGiven; o.repaid=o.bakiRepaid; o.net=o.netCash;
   return o;
 }
@@ -663,10 +680,19 @@ function khataOutstanding(kind){
   return r2((state.khata||[]).filter(function(k){return k.kind===kind && !k.archived;})
     .reduce(function(s,k){return s+Math.max(0,khataBalance(k));},0));
 }
+function bakiOutstandingSplit(){
+  var main=0,bkash=0;
+  (state.khata||[]).forEach(function(k){
+    if(k.kind!=="baki"||k.archived) return;
+    var bal=Math.max(0,khataBalance(k));
+    if(isBkashNagadCategory(k.category)) bkash+=bal; else main+=bal;
+  });
+  return {main:r2(main),bkash:r2(bkash),total:r2(main+bkash)};
+}
 function bakiBalances(){
   return (state.khata||[]).filter(function(k){return k.kind==="baki";}).map(function(k){
     var g=0,r=0; k.txns.forEach(function(t){ if(t.type==="given")g+=n(t.amount); else r+=n(t.amount); });
-    return {name:k.name,given:r2(g),repaid:r2(r),due:khataBalance(k)};
+    return {name:k.name,category:k.category||"",bkash:isBkashNagadCategory(k.category),given:r2(g),repaid:r2(r),due:khataBalance(k)};
   }).sort(function(a,b){return b.due-a.due;});
 }
 function khataTotals(kind,filterFn){
@@ -677,11 +703,14 @@ function khataTotals(kind,filterFn){
   return {inn:r2(inn),out:r2(out),given:r2(inn),repaid:r2(out)};
 }
 function bakiTotals(filterFn){
-  var g=0,r=0;
+  var g=0,r=0,bg=0,br=0;
   (state.khata||[]).forEach(function(k){ if(k.kind!=="baki") return;
+    var bk=isBkashNagadCategory(k.category);
     (k.txns||[]).forEach(function(t){ if(filterFn && !filterFn({date:t.date})) return;
-      if(t.type==="given") g+=n(t.amount); else r+=n(t.amount); }); });
-  return {given:r2(g),repaid:r2(r)};
+      if(t.type==="given"){ if(bk) bg+=n(t.amount); else g+=n(t.amount); }
+      else if(bk) br+=n(t.amount); else r+=n(t.amount); }); });
+  return {given:r2(g),repaid:r2(r),bkashGiven:r2(bg),bkashRepaid:r2(br),
+    totalGiven:r2(g+bg),totalRepaid:r2(r+br)};
 }
 function openingFor(date){
   var d=day(date,false), setup=state.cashSetup;
@@ -776,7 +805,8 @@ function renderTiles(){
   var boxes=
     box("work","💶 মোট ক্যাশ এখন",fmt(counted!==null?counted:exp),
       counted!==null?"গুনে পাওয়া (closing save)":"হিসাব অনুযায়ী থাকার কথা")+
-    box("owed","📒 মোট বাকি পাওনা",fmt(khataOutstanding("baki")),"customer-দের কাছে পাওনা")+
+    box("owed","📒 মোট বাকি পাওনা (Main Cash)",fmt(bakiOutstandingSplit().main),"Main Cash থেকে দেওয়া বাকি")+
+    box("owed","📱 বিকাশ/নগদ বাকি পাওনা",fmt(bakiOutstandingSplit().bkash),"আলাদা box, Main Cash-এ না")+
     box("mine","💰 মোট জমা আছে",fmt(khataOutstanding("joma")),"customer-দের টাকা হাতে")+
     box("paid","💳 আজ card-এ ঢুকলো",fmt(mobileOf(currentDate).cardAmount),
       mobileOf(currentDate).cardNote?esc(mobileOf(currentDate).cardNote):"ফোন বিক্রি, ক্যাশে না");
@@ -845,8 +875,9 @@ function renderCash(){
     line("＋ জমা নিলাম (ক্যাশে ঢুকলো, customer-এর টাকা)", fmt(bk.jomaIn)) +
     line("− জমার cash ফেরত দিলাম", fmt(-bk.jomaCashBack)) +
     (bk.jomaSent?line("জমা থেকে send হলো (ক্যাশ কাটে না, Company tab-এ হিসাব)", fmt(bk.jomaSent)):"") +
-    line("− কাস্টমার বাকি দিলাম (ক্যাশ থেকে গেল)", fmt(-bk.bakiGiven)) +
-    line("＋ বাকি ফেরত পেলাম (ক্যাশে ঢুকলো)", fmt(bk.bakiRepaid)) +
+    line("− কাস্টমার বাকি দিলাম (Main Cash থেকে গেল)", fmt(-bk.bakiGiven)) +
+    line("＋ বাকি ফেরত পেলাম (Main Cash-এ ঢুকলো)", fmt(bk.bakiRepaid)) +
+    ((bk.bkashGiven||bk.bkashRepaid)?line("বিকাশ/নগদ বাকি দিলাম / ফেরত পেলাম (আলাদা box, Main Cash-এ না)", fmt(-bk.bkashGiven)+" / "+fmt(bk.bkashRepaid)):"") +
     line("＋ ফোন বিক্রি cash (মেইন ক্যাশে ঢুকলো)", fmt(mobileOf(currentDate).cashAmount)) +
     line("− দোকান খরচ / ফোন কেনায় দিলাম", fmt(-mobileOf(currentDate).paid)) +
     line("＋ অন্য ক্যাশ ঢুকেছে", fmt(n(d.cashIn))) +
@@ -1164,9 +1195,23 @@ function khataFilterTotals(kind,archivedOnly){
 }
 function khataSerialList(kind,archived){
   return (state.khata||[]).filter(function(k){return k.kind===kind && !!k.archived===archived;})
-    .sort(function(a,b){
+    .map(function(k,i){return {k:k,i:i};})
+    .sort(function(x,y){
+      var a=x.k,b=y.k;
+      /* Pinned active joma first (most recently pinned first); archive and
+         baki keep the existing order. Search/filter keep this order. */
+      if(kind==="joma" && !archived){
+        var pa=a.pinned?1:0, pb=b.pinned?1:0;
+        if(pa!==pb) return pb-pa;
+        if(pa && pb){
+          var ta=n(a.pinnedAt), tb=n(b.pinnedAt);
+          if(ta!==tb) return tb-ta;
+        }
+      }
       var da=(a.txns[0]&&a.txns[0].date)||a.createdDate||"", db=(b.txns[0]&&b.txns[0].date)||b.createdDate||"";
-      return da<db?-1:da>db?1:0; });
+      if(da!==db) return da<db?-1:1;
+      return x.i-y.i; })
+    .map(function(x){return x.k;});
 }
 function khataMatches(k,q){
   if(!q) return true;
@@ -1213,7 +1258,7 @@ function renderKhataForm(){
         : '<div><label>কী জন্য (নোট)</label><input type="text" id="khNewNote" placeholder="যেমন rate বাড়লে পাঠাবেন"></div>')+
       (khataKind==="baki"?'<div><label>নোট / কারণ</label><input type="text" id="khNewNote" placeholder="কারণ লিখুন"></div>':"")+
       '</div>',"new","Save করুন",locked,
-      '<p class="muted small" style="margin-top:10px">শুধু নাম লিখুন, customer-এর ডকুমেন্ট/পরিচয় নম্বর লিখবেন না।</p>');
+      '<p class="muted small" style="margin-top:10px">শুধু নাম লিখুন, customer-এর ডকুমেন্ট/পরিচয় নম্বর লিখবেন না।'+(khataKind==="baki"?" বিকাশ/নগদ category-র বাকি আলাদা box-এর হিসাব, Main Cash-এ ঢুকবে না।":"")+'</p>');
     var nm=document.getElementById("khNewName"); if(nm) nm.focus();
   } else if(khataForm.mode==="filter"){
     wrap.innerHTML=khataModalHtml("📅 Filter — "+(khataKind==="joma"?"জমা":"বাকি"),
@@ -1302,7 +1347,7 @@ function bindKhataForm(){
         if(custom && state.bakiCategories.indexOf(custom)<0) state.bakiCategories.push(custom);
       }
       var k={id:uid(),kind:khataKind,name:name,category:category,
-        createdDate:date,archived:false,archivedDate:null,
+        createdDate:date,archived:false,archivedDate:null,pinned:false,pinnedAt:null,
         txns:[{id:uid(),date:date,type:khataKind==="joma"?"deposit":"given",amount:amount,note:noteEl?noteEl.value.trim():""}]};
       state.khata.push(k); khataForm=null; khataShowArchive=false;
       save(); renderAll(); toast(khataKind==="joma"?"জমা যোগ হলো":"বাকি যোগ হলো");
@@ -1372,11 +1417,15 @@ function personCard(k,serial){
     }
   }
   var expanded = khataExpanded[k.id]===true; /* search/filter never auto-expands; click name/amount only */
-  var head='<button type="button" class="pheadbtn" data-khtoggle="'+k.id+'" aria-expanded="'+expanded+'" title="Click করলে history খুলবে/বন্ধ হবে">'+
-    '<span class="pname">'+serial+'. '+esc(k.name)+'</span>'+
-    '<span class="ptotal num '+(bal<0?"neg":"")+'">'+fmt(bal)+' <span class="chev">'+(expanded?"▾":"▸")+'</span></span></button>';
-  if(!expanded) return '<div class="person">'+head+'</div>';
-  return '<div class="person">'+head+'<div class="pbody">'+
+  var isPinned = k.kind==="joma" && !k.archived && !!k.pinned;
+  var pinBtn = (k.kind==="joma" && !k.archived)
+    ? '<button type="button" class="btn small pinbtn'+(isPinned?" on":"")+'" data-khpin="'+k.id+'" aria-pressed="'+isPinned+'" title="'+(isPinned?"Pin খুলুন":"উপরে pin করুন")+'">📌 '+(isPinned?"Unpin":"Pin")+'</button>'
+    : "";
+  var head='<div class="pheadrow"><button type="button" class="pheadbtn" data-khtoggle="'+k.id+'" aria-expanded="'+expanded+'" title="Click করলে history খুলবে/বন্ধ হবে">'+
+    '<span class="pname">'+serial+'. '+(isPinned?"📌 ":"")+esc(k.name)+'</span>'+
+    '<span class="ptotal num '+(bal<0?"neg":"")+'">'+fmt(bal)+' <span class="chev">'+(expanded?"▾":"▸")+'</span></span></button>'+pinBtn+'</div>';
+  if(!expanded) return '<div class="person'+(isPinned?" pinned":"")+'">'+head+'</div>';
+  return '<div class="person'+(isPinned?" pinned":"")+'">'+head+'<div class="pbody">'+
     '<p class="muted small" style="margin-top:10px">'+(k.kind==="joma"?"এখন জমা আছে":"এখনো বাকি আছে")+
     (k.kind==="baki"&&k.category?' · <span class="chip blue">'+esc(k.category)+'</span>':"")+
     (k.archived?' · <span class="chip">🗄️ Archive · শেষ '+esc(k.archivedDate||"")+'</span>':"")+
@@ -1393,14 +1442,15 @@ function renderBaki(){
   document.getElementById("khataTabJoma").classList.toggle("active",khataKind==="joma");
   document.getElementById("khataTabBaki").classList.toggle("active",khataKind==="baki");
   document.getElementById("khataArchiveBtn").textContent=khataShowArchive?"📋 চলতি হিসাব":"🗄️ Archive";
-  var jomaOut=khataOutstanding("joma"), bakiOut=khataOutstanding("baki");
+  var jomaOut=khataOutstanding("joma"), bakiSplit=bakiOutstandingSplit();
   var today=khataDayNet(currentDate);
   document.getElementById("khataTiles").innerHTML=
     '<div class="tile warn"><div class="t">💰 মোট জমা আছে (customer-দের টাকা)</div><div class="v num">'+fmt(jomaOut)+'</div></div>'+
-    '<div class="tile"><div class="t">📒 মোট বাকি পাওনা</div><div class="v num">'+fmt(bakiOut)+'</div></div>';
+    '<div class="tile"><div class="t">📒 মোট বাকি পাওনা (Main Cash)</div><div class="v num">'+fmt(bakiSplit.main)+'</div></div>'+
+    '<div class="tile"><div class="t">📱 বিকাশ/নগদ বাকি পাওনা (আলাদা box)</div><div class="v num">'+fmt(bakiSplit.bkash)+'</div></div>';
   document.getElementById("khataHint").textContent = khataKind==="joma"
     ? "জমা: customer টাকা রেখে যায়, পরে send বা cash ফেরত। আজ জমা নিলাম "+fmt(today.jomaIn)+" · send হলো "+fmt(today.jomaSent)+" · cash ফেরত "+fmt(today.jomaCashBack)+"।"
-    : "বাকি: আজ দিলাম "+fmt(today.bakiGiven)+" · আজ ফেরত পেলাম "+fmt(today.bakiRepaid)+"। পুরো ফেরত পেলে Archive-এ যাবে।";
+    : "বাকি (Main Cash): আজ দিলাম "+fmt(today.bakiGiven)+" · আজ ফেরত পেলাম "+fmt(today.bakiRepaid)+"। বিকাশ/নগদ (আলাদা box): আজ দিলাম "+fmt(today.bkashGiven)+" · আজ ফেরত পেলাম "+fmt(today.bkashRepaid)+"। পুরো ফেরত পেলে Archive-এ যাবে।";
   renderKhataForm();
   var fr=khataFilterRange(), ft=khataFilterTotals(khataKind,khataShowArchive);
   var searchEl=document.getElementById("khataSearch");
@@ -1432,16 +1482,18 @@ function khataSheetHtml(kind){
   var fr=khataFilterRange(kind), f=khataF(kind);
   var all=khataSerialList(kind,khataShowArchive);
   var list=all.filter(function(k){return khataMatches(k,f.query) && khataPersonInFilter(k);});
-  var count=0, inn=0, out=0, balTotal=0;
+  var count=0, inn=0, out=0, balTotal=0, mainBal=0, bkashBal=0;
   list.forEach(function(k){
     balTotal+=khataBalance(k);
+    if(kind==="baki"){ if(isBkashNagadCategory(k.category)) bkashBal+=khataBalance(k); else mainBal+=khataBalance(k); }
     khataFilteredTxns(k).forEach(function(t){ count++;
       if(t.type==="deposit"||t.type==="given") inn+=n(t.amount); else out+=n(t.amount); });
   });
   var title=kind==="joma"?"জমার খাতা — এখন কার কত জমা আছে":"বাকির খাতা — এখন কার কাছে কত বাকি আছে";
   var meta="তারিখ: "+todayStr()+" · "+(khataShowArchive?"Archive":"চলতি হিসাব")+
     " · "+list.length+" জন · "+count+" entry"+
-    " · ঢুকেছে "+fmt(inn)+" · বের/ফেরত "+fmt(out)+" · নেট "+fmt(inn-out);
+    " · ঢুকেছে "+fmt(inn)+" · বের/ফেরত "+fmt(out)+" · নেট "+fmt(inn-out)+
+    (kind==="baki"?" · বাকি পাওনা (Main Cash) "+fmt(mainBal)+" · বিকাশ/নগদ বাকি পাওনা (আলাদা box) "+fmt(bkashBal):"");
   var filt=[];
   if(fr) filt.push("তারিখ: "+fr.from+(fr.to!==fr.from?" → "+fr.to:""));
   if(kind==="baki"&&f.category) filt.push("Category: "+f.category);
@@ -1457,10 +1509,13 @@ function khataSheetHtml(kind){
         var sign=(t.type==="deposit"||t.type==="given")?"+":"−";
         return t.date+" · "+(KHATA_TXN_LABEL[t.type]||t.type)+" · "+sign+fmt(n(t.amount))+
           (t.note?" · "+esc(t.note):""); }).join("<br>");
-      return '<tr><td>'+(all.indexOf(k)+1)+'</td><td>'+esc(k.name)+
+      return '<tr><td>'+(all.indexOf(k)+1)+'</td><td>'+(kind==="joma"&&!k.archived&&k.pinned?"📌 ":"")+esc(k.name)+
         (k.archived?" (Archive)":"")+'</td>'+(kind==="baki"?"<td>"+esc(k.category||"")+"</td>":"")+
         '<td class="hist">'+hist+'</td><td class="num"><b>'+fmt(khataBalance(k))+'</b></td></tr>';
-    }).join("")+'</tbody><tfoot><tr><td colspan="'+(cols-1)+'">মোট ('+list.length+' জন)</td>'+
+    }).join("")+'</tbody><tfoot>'+
+    (kind==="baki"?'<tr><td colspan="'+(cols-1)+'">বাকি পাওনা (Main Cash)</td><td class="num">'+fmt(mainBal)+'</td></tr>'+
+      '<tr><td colspan="'+(cols-1)+'">বিকাশ/নগদ বাকি পাওনা (আলাদা box, Main Cash-এ না)</td><td class="num">'+fmt(bkashBal)+'</td></tr>':"")+
+    '<tr><td colspan="'+(cols-1)+'">মোট ('+list.length+' জন)</td>'+
     '<td class="num">'+fmt(balTotal)+'</td></tr></tfoot></table>';
 }
 
@@ -1554,8 +1609,10 @@ function renderReport(){
     line("সকালের ক্যাশ",fmt(openingFor(currentDate).value))+
     line("আজ কোম্পানির credit কাজ",fmt(net.work))+line("আজ কোম্পানিকে pay করলাম",fmt(-net.paid))+
     line("জমা নিলাম / cash ফেরত / send হলো",fmt(bk.jomaIn)+" / "+fmt(-bk.jomaCashBack)+" / "+fmt(bk.jomaSent))+
-    line("বাকি দিলাম / ফেরত পেলাম",fmt(-bk.bakiGiven)+" / "+fmt(bk.bakiRepaid))+
-    line("এখন মোট জমা আছে / মোট বাকি পাওনা",fmt(khataOutstanding("joma"))+" / "+fmt(khataOutstanding("baki")))+
+    line("বাকি দিলাম / ফেরত পেলাম (Main Cash)",fmt(-bk.bakiGiven)+" / "+fmt(bk.bakiRepaid))+
+    line("বিকাশ/নগদ বাকি দিলাম / ফেরত পেলাম (আলাদা box)",fmt(-bk.bkashGiven)+" / "+fmt(bk.bkashRepaid))+
+    line("এখন মোট জমা আছে / বাকি পাওনা (Main Cash)",fmt(khataOutstanding("joma"))+" / "+fmt(bakiOutstandingSplit().main))+
+    line("বিকাশ/নগদ বাকি পাওনা (আলাদা box, Main Cash-এ না)",fmt(bakiOutstandingSplit().bkash))+
     line("ফোন বিক্রি cash / card",fmt(mobileOf(currentDate).cashAmount)+" / "+fmt(mobileOf(currentDate).cardAmount))+
     line("দোকান খরচ / ফোন কেনায় দিলাম",fmt(-mobileOf(currentDate).paid))+
     line("অন্য ঢুকেছে / বের হয়েছে",fmt(n(d.cashIn))+" / "+fmt(-n(d.cashOut)))+
@@ -1584,12 +1641,14 @@ function renderReport(){
     '<p class="muted small">* আজকের তারিখ ('+currentDate+") পর্যন্ত হিসাব, আগের মাসের বাকি/বেশি দেওয়া থাকলে সেটাও ধরা আছে।</p>"+
     line("মাসে জমা নিলাম",fmt(khataTotals("joma",function(t){return monthOf(t.date)===m && t.type==="deposit";}).inn))+
     line("মাসে জমা send/cash ফেরত",fmt(khataTotals("joma",function(t){return monthOf(t.date)===m && t.type!=="deposit";}).out))+
-    line("মাসে বাকি দিলাম",fmt(bm.given))+line("মাসে বাকি ফেরত পেলাম",fmt(bm.repaid))+
-    line("এখন মোট জমা আছে / মোট বাকি পাওনা",fmt(khataOutstanding("joma"))+" / "+fmt(khataOutstanding("baki")))+"</div>";
+    line("মাসে বাকি দিলাম (Main Cash)",fmt(bm.given))+line("মাসে বাকি ফেরত পেলাম (Main Cash)",fmt(bm.repaid))+
+    line("মাসে বিকাশ/নগদ বাকি দিলাম (আলাদা box)",fmt(bm.bkashGiven))+line("মাসে বিকাশ/নগদ বাকি ফেরত পেলাম (আলাদা box)",fmt(bm.bkashRepaid))+
+    line("এখন মোট জমা আছে / বাকি পাওনা (Main Cash)",fmt(khataOutstanding("joma"))+" / "+fmt(bakiOutstandingSplit().main))+
+    line("বিকাশ/নগদ বাকি পাওনা (আলাদা box, Main Cash-এ না)",fmt(bakiOutstandingSplit().bkash))+"</div>";
   var days=Object.keys(state.days).filter(function(ds){return monthOf(ds)===m;}).sort();
   if(days.length){
     html+='<div class="card"><h2>দিন অনুযায়ী — '+m+'</h2><div style="overflow-x:auto"><table>'+
-      "<tr><th>তারিখ</th><th>credit কাজ</th><th>pay</th><th>জমা/বাকি নেট</th><th>ক্যাশ থাকার কথা</th><th>গুনে পাওয়া</th><th>কম-বেশি</th></tr>"+
+      "<tr><th>তারিখ</th><th>credit কাজ</th><th>pay</th><th>জমা/বাকি নেট (Main Cash)</th><th>ক্যাশ থাকার কথা</th><th>গুনে পাওয়া</th><th>কম-বেশি</th></tr>"+
       days.map(function(ds){ var dd=day(ds,false), nn=companyDayNetCash(ds), ee=cashExpected(ds), bb=bakiDayNet(ds);
         var counted=(dd.countedCash===null||dd.countedCash===undefined||dd.countedCash==="")?null:n(dd.countedCash);
         var diff=counted===null?null:r2(counted-ee);
@@ -1857,6 +1916,17 @@ window.addEventListener("afterprint",function(){
   document.body.classList.remove("printing-khata","printing-report");
 });
 document.getElementById("khataList").addEventListener("click",function(e){
+  var pin=e.target.closest("[data-khpin]");
+  if(pin){
+    var pk=(state.khata||[]).filter(function(x){return x.id===pin.getAttribute("data-khpin");})[0];
+    if(!pk || pk.kind!=="joma" || pk.archived) return;
+    pk.pinned=!pk.pinned;
+    pk.pinnedAt=pk.pinned?Date.now():null;
+    audit(pk.pinned?"joma-pin":"joma-unpin",pk.name);
+    save(); renderBaki();
+    toast(pk.pinned?"📌 Pin করা হলো, উপরে থাকবে":"Pin খুলে দেওয়া হলো");
+    return;
+  }
   var tog=e.target.closest("[data-khtoggle]");
   if(tog){
     var tid=tog.getAttribute("data-khtoggle");
@@ -1919,9 +1989,12 @@ function renderWeeklyBackupStatus(){
 function backupKhataSheetHtml(kind){
   var list=khataSerialList(kind,false);
   var title=kind==="joma"?"জমার খাতা — কে কত জমা রাখলো (সাপ্তাহিক backup)":"বাকির খাতা — কার কাছে কত পাবো (সাপ্তাহিক backup)";
-  var total=0; list.forEach(function(k){ total+=Math.max(0,khataBalance(k)); });
+  var total=0, mainTotal=0, bkashTotal=0;
+  list.forEach(function(k){ var bal=Math.max(0,khataBalance(k)); total+=bal;
+    if(kind==="baki"){ if(isBkashNagadCategory(k.category)) bkashTotal+=bal; else mainTotal+=bal; } });
   var head='<h2>🏪 IBA5 · '+title+'</h2><p class="print-meta">তারিখ: '+todayStr()+
-    ' · চলতি হিসাব · '+list.length+' জন · মোট '+(kind==="joma"?"জমা আছে ":"বাকি পাওনা ")+fmt(total)+'</p>';
+    ' · চলতি হিসাব · '+list.length+' জন · '+(kind==="joma"?"মোট জমা আছে "+fmt(total):
+      "বাকি পাওনা (Main Cash) "+fmt(mainTotal)+" · বিকাশ/নগদ বাকি পাওনা (আলাদা box) "+fmt(bkashTotal)+" · মোট বাকি পাওনা "+fmt(total))+'</p>';
   if(!list.length) return head+'<p>'+(kind==="joma"?"কারো জমা নেই।":"কারো কাছে বাকি নেই।")+'</p>';
   var cols=kind==="baki"?5:4;
   return head+'<table><thead><tr><th>#</th><th>নাম</th>'+(kind==="baki"?"<th>Category</th>":"")+
@@ -1931,10 +2004,13 @@ function backupKhataSheetHtml(kind){
         var sign=(t.type==="deposit"||t.type==="given")?"+":"−";
         return t.date+" · "+(KHATA_TXN_LABEL[t.type]||t.type)+" · "+sign+fmt(n(t.amount))+
           (t.note?" · "+esc(t.note):""); }).join("<br>");
-      return '<tr><td>'+(i+1)+'</td><td>'+esc(k.name)+'</td>'+
+      return '<tr><td>'+(i+1)+'</td><td>'+(kind==="joma"&&k.pinned?"📌 ":"")+esc(k.name)+'</td>'+
         (kind==="baki"?"<td>"+esc(k.category||"")+"</td>":"")+
         '<td class="hist">'+hist+'</td><td class="num"><b>'+fmt(khataBalance(k))+'</b></td></tr>';
-    }).join("")+'</tbody><tfoot><tr><td colspan="'+(cols-1)+'">মোট ('+list.length+' জন)</td>'+
+    }).join("")+'</tbody><tfoot>'+
+    (kind==="baki"?'<tr><td colspan="'+(cols-1)+'">বাকি পাওনা (Main Cash)</td><td class="num">'+fmt(mainTotal)+'</td></tr>'+
+      '<tr><td colspan="'+(cols-1)+'">বিকাশ/নগদ বাকি পাওনা (আলাদা box, Main Cash-এ না)</td><td class="num">'+fmt(bkashTotal)+'</td></tr>':"")+
+    '<tr><td colspan="'+(cols-1)+'">মোট ('+list.length+' জন)</td>'+
     '<td class="num">'+fmt(total)+'</td></tr></tfoot></table>';
 }
 function backupSummarySheetHtml(){
@@ -1961,7 +2037,9 @@ function backupSummarySheetHtml(){
     line("হিসাব অনুযায়ী ক্যাশ থাকার কথা",fmt(exp))+
     line("গুনে পাওয়া ক্যাশ (closing)",counted===null?"—":fmt(counted))+
     line("মোট জমা আছে (customer-দের টাকা)",fmt(khataOutstanding("joma")))+
-    line("মোট বাকি পাওনা",fmt(khataOutstanding("baki")))+
+    line("বাকি পাওনা (Main Cash)",fmt(bakiOutstandingSplit().main))+
+    line("বিকাশ/নগদ বাকি পাওনা (আলাদা box, Main Cash-এ না)",fmt(bakiOutstandingSplit().bkash))+
+    line("আজ বিকাশ/নগদ বাকি দিলাম / ফেরত পেলাম (আলাদা box)",fmt(-khataDayNet(currentDate).bkashGiven)+" / "+fmt(khataDayNet(currentDate).bkashRepaid))+
     '</tbody></table>'+
     '<h3 style="margin-top:16px">মোবাইল (আজ)</h3><table><tbody>'+
     line("ফোন বিক্রি",mb.phonesSold+" টা (cash "+mb.cashCount+" টা)")+
@@ -2112,7 +2190,7 @@ window.SDH={getState:function(){return state;},
   setState:function(s){state=s; try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){} renderAll();},
   freshState:freshState, hashPin:hashPin, downloadBackup:downloadBackup,
   companyPos:companyPos,openingPos:openingPos,companyDayNetCash:companyDayNetCash,bakiDayNet:bakiDayNet,sendGross:sendGross,cardGross:cardGross,migrate:migrate,
-  cashExpected:cashExpected,bakiBalances:bakiBalances,khataBalance:khataBalance,khataDayNet:khataDayNet,khataOutstanding:khataOutstanding,khataSheetHtml:khataSheetHtml,refreshArchived:refreshArchived,
+  cashExpected:cashExpected,bakiBalances:bakiBalances,khataBalance:khataBalance,khataDayNet:khataDayNet,khataOutstanding:khataOutstanding,bakiOutstandingSplit:bakiOutstandingSplit,isBkashNagadCategory:isBkashNagadCategory,bakiTotals:bakiTotals,khataSerialList:khataSerialList,khataSheetHtml:khataSheetHtml,refreshArchived:refreshArchived,
   setDate:function(d){currentDate=d;renderAll();},renderAll:renderAll,
   setPart:function(p){currentPart=p;renderAll();},weeklyBackupDue:weeklyBackupDue,weeklyNextDue:weeklyNextDue,backupKhataSheetHtml:backupKhataSheetHtml,backupSummarySheetHtml:backupSummarySheetHtml,openBackupCenter:openBackupCenter,markBackupItemDone:markBackupItemDone};
 </script>
@@ -2314,6 +2392,31 @@ var LANG_KEY="iba5.lang";
 var lang="bn";
 try{ lang=localStorage.getItem(LANG_KEY)==="en"?"en":"bn"; }catch(e){}
 var D={
+"উপরে pin করুন":"Pin to top","Pin খুলুন":"Unpin",
+"📌 Pin করা হলো, উপরে থাকবে":"📌 Pinned, will stay at the top","Pin খুলে দেওয়া হলো":"Pin removed",
+"মোট বাকি পাওনা (Main Cash)":"Total credit receivable (Main Cash)",
+"বিকাশ/নগদ বাকি পাওনা (আলাদা box, Main Cash-এ না)":"bKash/Nagad credit receivable (separate box, not in Main Cash)",
+"বিকাশ/নগদ বাকি পাওনা (আলাদা box)":"bKash/Nagad credit receivable (separate box)",
+"বিকাশ/নগদ বাকি পাওনা":"bKash/Nagad credit receivable",
+"আলাদা box, Main Cash-এ না":"Separate box, not in Main Cash",
+"Main Cash থেকে দেওয়া বাকি":"Credit given from Main Cash",
+"কাস্টমার বাকি দিলাম (Main Cash থেকে গেল)":"Customer credit given (left Main Cash)",
+"বাকি ফেরত পেলাম (Main Cash-এ ঢুকলো)":"Credit repaid (entered Main Cash)",
+"বিকাশ/নগদ বাকি দিলাম / ফেরত পেলাম (আলাদা box, Main Cash-এ না)":"bKash/Nagad credit given / repaid (separate box, not in Main Cash)",
+"বিকাশ/নগদ বাকি দিলাম / ফেরত পেলাম (আলাদা box)":"bKash/Nagad credit given / repaid (separate box)",
+"আজ বিকাশ/নগদ বাকি দিলাম / ফেরত পেলাম (আলাদা box)":"bKash/Nagad credit given / repaid today (separate box)",
+"বাকি দিলাম / ফেরত পেলাম (Main Cash)":"Credit given / repaid (Main Cash)",
+"এখন মোট জমা আছে / বাকি পাওনা (Main Cash)":"Total deposits now / credit receivable (Main Cash)",
+"বাকি পাওনা (Main Cash)":"Credit receivable (Main Cash)",
+"মাসে বাকি দিলাম (Main Cash)":"Credit given this month (Main Cash)",
+"মাসে বাকি ফেরত পেলাম (Main Cash)":"Credit repaid this month (Main Cash)",
+"মাসে বিকাশ/নগদ বাকি দিলাম (আলাদা box)":"bKash/Nagad credit given this month (separate box)",
+"মাসে বিকাশ/নগদ বাকি ফেরত পেলাম (আলাদা box)":"bKash/Nagad credit repaid this month (separate box)",
+"জমা/বাকি নেট (Main Cash)":"Deposit/credit net (Main Cash)",
+"বাকি (Main Cash): আজ দিলাম":"Credit (Main Cash): given today",
+"বিকাশ/নগদ (আলাদা box): আজ দিলাম":"bKash/Nagad (separate box): given today",
+"বিকাশ/নগদ category-র বাকি আলাদা box-এর হিসাব, Main Cash-এ ঢুকবে না।":"bKash/Nagad category credit is a separate-box account; it will not enter Main Cash.",
+"বাকি পাওনা":"Credit receivable",
 "সাপ্তাহিক Backup":"Weekly Backup","সাপ্তাহিক Backup নিন":"Take Weekly Backup",
 "সাপ্তাহিক Backup নেওয়ার সময় হয়েছে":"Time for the weekly backup",
 "এক সপ্তাহ হয়ে গেছে, backup নেন নাই।":"A week has passed and no backup was taken.",
@@ -2324,7 +2427,7 @@ var D={
 "ঠিক আছে, কাল আবার মনে করিয়ে দেবো":"OK, I will remind you again tomorrow",
 "দোকানের দৈনিক হিসাব":"Daily shop accounts",
 "Settings থেকে দোকানের mail দিয়ে Google login করলে হিসাব ওই mail-এর Drive-এ sync হবে। Login না থাকলে ডেটা এই PC-র ব্রাউজারেই থাকে।":"Log in with the shop mail in Settings and accounts sync to that mail's Drive. Without login, data stays in this PC's browser.",
-"কোম্পানির cash send, payout, ম্যানেজারকে দেওয়া, refund আর জমা/বাকির খাতা নিজে নিজে এই হিসাবে যোগ হয়: জমা নিলে ক্যাশ বাড়ে, জমার cash ফেরত দিলে কমে, বাকি দিলে ক্যাশ কমে, বাকি ফেরত পেলে বাড়ে। জমা থেকে send করলে এখানে cash কাটে না — send-এর হিসাব Company tab-এ বসবে, double হবে না। Card payment ক্যাশে ঢোকে না। ফোন/অ্যাক্সেসরিজের হিসাব দোকানের software-এই থাকে, এখানে নেই।":"Company cash sends, payouts, manager handovers, refunds and the deposit/credit ledger add into this automatically: taking a deposit raises cash, returning deposit cash lowers it, giving credit lowers cash, credit repaid raises it. Sending from a deposit does not cut cash here — the send is entered in the Company tab, no double count. Card payments do not enter cash. Phone/accessories accounts stay in the shop software, not here.",
+"কোম্পানির cash send, payout, ম্যানেজারকে দেওয়া, refund আর জমা/বাকির খাতা নিজে নিজে এই হিসাবে যোগ হয়: জমা নিলে ক্যাশ বাড়ে, জমার cash ফেরত দিলে কমে, Main Cash-এর বাকি দিলে ক্যাশ কমে, ফেরত পেলে বাড়ে। বিকাশ/নগদ category-র বাকি আলাদা box-এর হিসাব, Main Cash-এ ঢোকে না, কমেও না। জমা থেকে send করলে এখানে cash কাটে না — send-এর হিসাব Company tab-এ বসবে, double হবে না। Card payment ক্যাশে ঢোকে না। ফোন/অ্যাক্সেসরিজের হিসাব দোকানের software-এই থাকে, এখানে নেই।":"Company cash sends, payouts, manager handovers, refunds and the deposit/credit ledger add into this automatically: taking a deposit raises cash, returning deposit cash lowers it, giving Main Cash credit lowers cash, repayment raises it. bKash/Nagad category credit is a separate-box account and never enters or reduces Main Cash. Sending from a deposit does not cut cash here — the send is entered in the Company tab, no double count. Card payments do not enter cash. Phone/accessories accounts stay in the shop software, not here.",
 "দোকানের official mail দিয়ে login করুন। হিসাব ওই mail-এর Google Drive-এ আলাদা IBA5 file-এ sync হবে, তাই browser clear হলেও আবার login করলে হিসাব ফেরত আসবে। Password এখানে দিতে হয় না, Google-এর নিজের login page খুলবে।":"Log in with the shop's official mail. Accounts sync to a separate IBA5 file in that mail's Google Drive, so even after a browser clear, logging in again brings them back. No password is entered here; Google's own login page opens.",
 "Login ছাড়া entry দিলে সেটা এই PC-তেই থাকবে। অন্য account দিয়ে login করলে আগের account-এর হিসাব নতুন account-এ মিশবে না — cloud-এর হিসাবই main হবে, PC-র আলাদা হিসাব stash-এ রেখে দেওয়া হবে।":"Entries made without login stay on this PC. Logging in with another account will not merge the previous account's accounts into it — the cloud copy is main, and this PC's separate accounts are kept in a stash.",
 "PIN দিলে অ্যাপ খুলতে PIN লাগবে (শেয়ার করা PC-র জন্য ভালো)। Backup file নিজের কাছে রাখলে যেকোনো সময় হিসাব ফেরত আনা যাবে।":"With a PIN set, opening the app needs the PIN (good for a shared PC). Keep the backup file to restore accounts any time.",
@@ -2488,7 +2591,7 @@ var D={
 "Reset হয়নি":"Reset failed","হিসাব আগের মতোই আছে।":"Accounts are unchanged.",
 "sync করতে Settings থেকে":"to sync, from Settings","চাপুন (Google অনুমতি লাগবে)।":"press (Google permission needed).",
 "কোম্পানি হিসাব":"Company Accounts","আগের বাকি/বেশি নিজে নিজে আসবে। শুধু আজ কত credit কাজ করলেন আর আজ কত pay করলেন বসান।":"Previous remaining/excess comes automatically. Just enter today's credit work and today's payment.",
-"আগের দিনের বাকি":"Previous day remaining","আগের দিনের বেশি দেওয়া":"Previous day excess paid","আজ কত credit কাজ করলাম":"Credit work today","আজ কত pay করলাম":"Paid today","বেশি দিলাম":"Excess paid","সব clear":"All clear","কোম্পানির নাম":"Company name","শুধু কোম্পানির নাম বদলানো যাবে, নতুন কোম্পানি যোগ করা যাবে।":"Only company names can be changed; new companies can be added.","কোম্পানির মোট বাকি রইলো":"Total company remaining","মোট বেশি দিলাম":"Total excess paid","আজ কোম্পানির credit কাজ (ক্যাশে ঢুকলো)":"Company credit work today (entered cash)","আজ কোম্পানিকে pay করলাম (ক্যাশ থেকে গেল)":"Paid company today (left cash)","আজ কোম্পানির credit কাজ":"Company credit work today","আজ কোম্পানিকে pay করলাম":"Paid company today","আগের বাকি/বেশি":"Previous remaining/excess","আজ credit কাজ":"Credit work today","আজ pay":"Paid today","মাসে credit কাজ":"Credit work this month","মাসে pay":"Paid this month","বেশি দিলাম*":"Excess paid*","credit কাজ":"Credit work","জমা/বাকি নেট":"Deposit/credit net","নতুন কোম্পানি যোগ হলো, নাম বসান":"New company added; enter the name","Company tab-এ আজ কত credit কাজ করলেন সেটা ক্যাশে ঢুকেছে ধরা হয়, আর আজ কত pay করলেন সেটা ক্যাশ থেকে বের হয়েছে ধরা হয়। জমা নিলে ক্যাশ বাড়ে, জমার cash ফেরত দিলে কমে, বাকি দিলে ক্যাশ কমে, বাকি ফেরত পেলে বাড়ে।":"Today's credit work in the Company tab counts as cash in, and today's payment counts as cash out. Taking a deposit raises cash, returning deposit cash lowers it, giving credit lowers cash, credit repaid raises it.","বন্ধ করলে কালকের আগের বাকি/বেশি আর opening cash এই closing থেকে আসবে।":"Closing makes tomorrow's previous remaining/excess and opening cash come from this closing.",
+"আগের দিনের বাকি":"Previous day remaining","আগের দিনের বেশি দেওয়া":"Previous day excess paid","আজ কত credit কাজ করলাম":"Credit work today","আজ কত pay করলাম":"Paid today","বেশি দিলাম":"Excess paid","সব clear":"All clear","কোম্পানির নাম":"Company name","শুধু কোম্পানির নাম বদলানো যাবে, নতুন কোম্পানি যোগ করা যাবে।":"Only company names can be changed; new companies can be added.","কোম্পানির মোট বাকি রইলো":"Total company remaining","মোট বেশি দিলাম":"Total excess paid","আজ কোম্পানির credit কাজ (ক্যাশে ঢুকলো)":"Company credit work today (entered cash)","আজ কোম্পানিকে pay করলাম (ক্যাশ থেকে গেল)":"Paid company today (left cash)","আজ কোম্পানির credit কাজ":"Company credit work today","আজ কোম্পানিকে pay করলাম":"Paid company today","আগের বাকি/বেশি":"Previous remaining/excess","আজ credit কাজ":"Credit work today","আজ pay":"Paid today","মাসে credit কাজ":"Credit work this month","মাসে pay":"Paid this month","বেশি দিলাম*":"Excess paid*","credit কাজ":"Credit work","জমা/বাকি নেট":"Deposit/credit net","নতুন কোম্পানি যোগ হলো, নাম বসান":"New company added; enter the name","Company tab-এ আজ কত credit কাজ করলেন সেটা ক্যাশে ঢুকেছে ধরা হয়, আর আজ কত pay করলেন সেটা ক্যাশ থেকে বের হয়েছে ধরা হয়। জমা নিলে ক্যাশ বাড়ে, জমার cash ফেরত দিলে কমে, Main Cash-এর বাকি দিলে ক্যাশ কমে, ফেরত পেলে বাড়ে। বিকাশ/নগদ category-র বাকি আলাদা box-এর হিসাব, Main Cash-এ ঢোকে না, কমেও না।":"Today's credit work in the Company tab counts as cash in, and today's payment counts as cash out. Taking a deposit raises cash, returning deposit cash lowers it, giving Main Cash credit lowers cash, repayment raises it. bKash/Nagad category credit is a separate-box account: it never enters or reduces Main Cash.","বন্ধ করলে কালকের আগের বাকি/বেশি আর opening cash এই closing থেকে আসবে।":"Closing makes tomorrow's previous remaining/excess and opening cash come from this closing.",
 "কোম্পানিগুলো মোট পাবে":"Companies will receive in total","সব কোম্পানির বাকি মিলিয়ে":"All companies' remaining together","আমি মোট পাবো":"I will receive in total","বেশি দেওয়া মিলিয়ে":"Excess paid together","আজ credit কাজ মোট":"Credit work today, total","আজ pay করলাম মোট":"Paid today, total","কোম্পানির নামে click করে হিসাব খুলুন, লিখে":"Click a company name to open its accounts, write and press","Save চাপুন। Save না চাপলে হিসাব জমা হবে না।":"Save. Without pressing Save, accounts are not stored.","Save হয়নি এমন হিসাব আছে":"There are unsaved accounts","সব Save করুন":"Save All","Save হয়নি":"Not saved","Save করুন":"Save","Save করলে":"after Save","Save হয়েছে":"Saved","বাতিল (আগেরটায় ফেরত)":"Cancel (back to previous)","Summary — দিন / মাসের হিসাব":"Summary — day / month accounts","তারিখ থেকে":"Date from","তারিখ পর্যন্ত":"Date to","সব কোম্পানি":"All companies","তারিখ দিলে ওই range, না দিলে বাছা মাসের হিসাব দেখাবে।":"With dates it shows that range; without, the chosen month.","মাস / range-এর মোট":"Month / range total","credit কাজ মোট":"Credit work total","pay মোট":"Paid total","সব মিলিয়ে":"All together","দিন অনুযায়ী save করা হিসাব":"Saved accounts by day","ওই দিন শেষে":"At that day's end","এই filter-এ save করা কোনো হিসাব নেই।":"No saved accounts in this filter.","কোম্পানির নাম বদল / নতুন কোম্পানি যোগ":"Rename company / add new company","নতুন কোম্পানির নাম লিখুন":"Write the new company name","নতুন কোম্পানি যোগ করুন":"Add New Company","আগে নতুন কোম্পানির নাম লিখুন":"Write the new company name first","নতুন কোম্পানি যোগ হলো —":"New company added —","বাকি":"remaining","বেশি":"excess",
 "বাকি limit মোট":"Remaining limit, total","টা কোম্পানির limit বসানো আছে":"companies have a limit set","কোনো কোম্পানির limit বসানো নাই":"No company limit set","Default limit বসানো নাই — খুলে বসান":"No default limit set — open to set it","বাকি limit":"Remaining limit","Default limit (by default কত থাকবে)":"Default limit (usual limit)","এখন বাকি limit আছে":"Remaining limit now","limit বসানো নাই — নিচে কোম্পানির নামের section-এ বসান":"no limit set — set it in the company name section below","নিচে বদলানো যাবে":"change it below","নিচে কোম্পানির নামের section-এ":"in the company name section below","limit বসানো নাই":"no limit set","নাম লিখলেই বদলে যাবে। Default limit লিখে পাশের Save চাপুন — বাকি limit = default limit − বাকি রইলো, বেশি দিলে default limit + বেশি।":"Name changes as you type. Write the default limit and press Save beside it — remaining limit = default limit − remaining owed; if excess paid, default limit + excess.","কোম্পানির নাম / default limit বদল / নতুন কোম্পানি যোগ":"Rename company / default limit / add new company","Default limit Save হয়েছে":"Default limit saved","প্রথমবার setup — আজ থেকে হিসাব শুরু":"First-time setup — accounts start today","প্রথমবার setup":"First-time setup","setup করা নাই — দরকার হলে খুলুন":"not set up — open if needed","আগের দিনের হিসাব নাই। প্রথমবার উপরে":"No previous-day accounts. First set the","বসান, আর এখন কোম্পানির কাছে বাকি/বেশি কিছু থাকলে নিচে":"above, and if anything is owed/excess with the company now, set the","শুরুর বাকি/বেশি":"opening owed/excess","বসান (না থাকলে ০)। তারপর":"below (0 if none). Then press","Save চাপুন — বাকি limit এই limit আর শুরুর হিসাব থেকেই বের হবে।":"Save — remaining limit comes from this limit and the opening balance.","শুরুর বাকি / বেশি (€)":"Opening owed / excess (€)","এটা বাকি না বেশি?":"Is it owed or excess?","বাকি — কোম্পানি পাবে":"Owed — company will receive","বেশি দেওয়া — আমি পাবো":"Excess paid — I will receive","Setup শুরু:":"Setup started:","শুরুর বাকি (setup)":"Opening owed (setup)","শুরুর বেশি দেওয়া (setup)":"Opening excess (setup)","শুরুর":"Opening","খুলে setup করুন":"open to set up","আজ জমা নিলাম":"taken today","জমা আছে":"deposit held","আজ":"Today","খুলুন":"Unlock","ভাষা":"Language","নোট":"Note"
 };
