@@ -268,13 +268,15 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
 
 /* General tab (tab 5, 2026-12-27): one entry line POS/CASH/TOTAL(auto)/
    COST/reason/DAILY CASH(auto carry)/Save, date-wise entries below. */
-.gen-entry{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1.7fr 1.15fr auto;gap:10px;align-items:end}
+.gen-entry{display:grid;grid-template-columns:150px 1fr 1fr 1fr 1fr 1.7fr 1.15fr auto;gap:10px;align-items:end}
+.gen-entry input[type=date]{text-align:left;font-size:15px;padding-left:8px;padding-right:4px}
 .gen-entry label{font-size:13px;letter-spacing:.4px}
 .gen-entry input{text-align:right;font-weight:700;font-size:17px;min-width:0}
 .gen-entry input.gen-reason{text-align:left;font-weight:600;font-size:15px}
 .gen-entry input.gen-auto{background:var(--soft);color:var(--green);border-color:#bcd8c6}
 .gen-entry .btn.primary{min-height:46px;padding:10px 18px;font-size:16px;white-space:nowrap}
-.gen-head,.gen-row{display:grid;grid-template-columns:150px 1fr 1fr 1fr 1fr 1.7fr 1.15fr auto;gap:10px;align-items:center;padding:9px 10px}
+.gen-head,.gen-row{display:grid;grid-template-columns:44px 150px 1fr 1fr 1fr 1fr 1.7fr 1.15fr auto;gap:10px;align-items:center;padding:9px 10px}
+.gen-serial{font-weight:800;color:var(--green);text-align:center!important}
 .gen-head{font-size:12.5px;color:var(--muted);font-weight:800;letter-spacing:.4px;border-bottom:2px solid var(--line)}
 .gen-head>div,.gen-row>div{text-align:right;min-width:0}
 .gen-head>div:first-child,.gen-row>div:first-child{text-align:left}
@@ -293,7 +295,9 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
   .gen-row{grid-template-columns:1fr 1fr;gap:6px 12px;padding:12px 6px}
   .gen-row>div{text-align:right}
   .gen-row>div::before{content:attr(data-label);display:block;font-size:11px;color:var(--muted);font-weight:800;letter-spacing:.4px;text-align:left}
-  .gen-row .gen-when{grid-column:1/-1;text-align:left;font-weight:800}
+  .gen-row .gen-serial{grid-column:1;text-align:left!important}
+  .gen-row .gen-serial::before{display:none}
+  .gen-row .gen-when{grid-column:2/-1;text-align:left;font-weight:800}
   .gen-row .gen-when::before{display:none}
   .gen-row .gen-reason-cell{grid-column:1/-1;text-align:left}
   .gen-row .gen-actions{grid-column:1/-1;justify-content:flex-end}
@@ -462,6 +466,8 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
       <div class="card">
         <h2>🧾 General</h2>
         <div class="gen-entry">
+          <div><label>তারিখ</label>
+            <input type="date" id="genDate"></div>
           <div><label>POS</label>
             <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="genPos" placeholder="€"></div>
           <div><label>CASH</label>
@@ -2059,6 +2065,22 @@ function generalCarryBefore(id){
   }
   return carry;
 }
+/* Carry a hypothetical entry would inherit at its chronological position
+   (manual/backdated date preview + edit-date preview). excludeId skips the
+   entry being edited so it never carries from itself. */
+function generalCarryBeforeEntry(cand,excludeId){
+  generalRecalcList(generalEntries());
+  var carry=0;
+  generalEntries().slice().sort(generalSortCmp).forEach(function(e){
+    if(e.id===excludeId) return;
+    if(generalSortCmp(e,cand)<0) carry=n(e.dailyCash);
+  });
+  return carry;
+}
+function genDateVal(id,fallback){
+  var el=document.getElementById(id), v=el?el.value:"";
+  return /^\d{4}-\d{2}-\d{2}$/.test(v||"")?v:fallback;
+}
 function cashExpected(date){
   var d=day(date,false), net=companyDayNetCash(date), bk=bakiDayNet(date);
   return r2(openingFor(date).value + n(d.cashIn) - n(d.cashOut) + net.net + bk.net + mobileCashNet(date));
@@ -3000,27 +3022,27 @@ function genUpdatePreview(){
   var pos=genVal("genPos"), cash=genVal("genCash"), cost=genVal("genCost");
   var t=document.getElementById("genTotal"), d=document.getElementById("genDaily");
   if(t) t.value=fmt(r2(cash+pos));
-  if(d) d.value=fmt(r2(cash-cost+generalCarry()));
+  var cand={date:genDateVal("genDate",todayStr()),time:nowTimeStr(),createdAt:Date.now(),id:"~new"};
+  if(d) d.value=fmt(r2(cash-cost+generalCarryBeforeEntry(cand,null)));
 }
 function renderGeneral(){
+  var gd=document.getElementById("genDate");
+  if(gd && !gd.value && document.activeElement!==gd) gd.value=todayStr();
   genUpdatePreview();
-  var locked=isLocked(todayStr());
-  ["genPos","genCash","genCost","genReason","genSaveBtn"].forEach(function(id){
-    var el=document.getElementById(id); if(el) el.disabled=locked;
-  });
   var el=document.getElementById("generalList"); if(!el) return;
   generalRecalcList(generalEntries());
-  var sorted=generalEntries().slice().sort(generalSortCmp).reverse(); /* newest first */
+  var sorted=generalEntries().slice().sort(generalSortCmp); /* chronological: 1st entry on top, next below */
   if(!sorted.length){
     el.innerHTML='<div class="card"><p class="muted">এখনো কোনো General entry নেই। উপরে POS / CASH / COST বসিয়ে Save করুন।</p></div>';
     return;
   }
-  var html='<div class="card"><div class="gen-head"><div>তারিখ</div><div>POS</div><div>CASH</div><div>TOTAL</div><div>COST</div><div style="text-align:left">Cost reason</div><div>DAILY CASH</div><div></div></div>';
+  var html='<div class="card"><div class="gen-head"><div>No.</div><div>তারিখ</div><div>POS</div><div>CASH</div><div>TOTAL</div><div>COST</div><div style="text-align:left">Cost reason</div><div>DAILY CASH</div><div></div></div>';
   var lastDate=null;
-  sorted.forEach(function(e){
+  sorted.forEach(function(e,idx){
     if(e.date!==lastDate){ html+='<div class="gen-datehead">'+esc(e.date)+'</div>'; lastDate=e.date; }
     var lk=isLocked(e.date);
     html+='<div class="gen-row">'+
+      '<div class="gen-serial">'+(idx+1)+'</div>'+
       '<div class="gen-when">'+esc(e.date)+(e.time?' · <span class="muted txn-time">'+esc(e.time)+'</span>':"")+'</div>'+
       '<div class="num" data-label="POS">'+fmt(n(e.pos))+'</div>'+
       '<div class="num" data-label="CASH">'+fmt(n(e.cash))+'</div>'+
@@ -3039,7 +3061,9 @@ function genEditUpdatePreview(){
   var pos=genVal("genEditPos"), cash=genVal("genEditCash"), cost=genVal("genEditCost");
   var t=document.getElementById("genEditTotal"), d=document.getElementById("genEditDaily");
   if(t) t.value=fmt(r2(cash+pos));
-  if(d) d.value=fmt(r2(cash-cost+generalCarryBefore(genEditId)));
+  var orig=generalEntries().filter(function(x){return x.id===genEditId;})[0]||{};
+  var cand={date:genDateVal("genEditDate",orig.date||todayStr()),time:orig.time||"",createdAt:orig.createdAt||0,id:genEditId};
+  if(d) d.value=fmt(r2(cash-cost+generalCarryBeforeEntry(cand,genEditId)));
 }
 function closeGeneralEdit(){
   genEditId=null;
@@ -3052,8 +3076,9 @@ function openGeneralEdit(id){
   document.getElementById("generalModalWrap").innerHTML=
     '<div class="modal-backdrop no-print" id="generalModalBackdrop"><div class="modal-box" role="dialog" aria-modal="true">'+
     '<h3>🧾 General entry সম্পাদনা</h3>'+
-    '<p class="muted small" style="margin-bottom:12px">'+esc(e.date)+(e.time?" · "+esc(e.time):"")+'</p>'+
+    '<p class="muted small" style="margin-bottom:12px">Save-এর সময়: '+(e.time?esc(e.time):"—")+'</p>'+
     '<div class="grid c2">'+
+      '<div><label>তারিখ</label><input type="date" id="genEditDate" value="'+esc(e.date)+'"></div>'+
       '<div><label>POS</label><input type="text" inputmode="decimal" autocomplete="off" class="amt" id="genEditPos" value="'+(n(e.pos)||"")+'"></div>'+
       '<div><label>CASH</label><input type="text" inputmode="decimal" autocomplete="off" class="amt" id="genEditCash" value="'+(n(e.cash)||"")+'"></div>'+
       '<div><label>TOTAL</label><input type="text" class="gen-auto" id="genEditTotal" readonly tabindex="-1"></div>'+
@@ -3224,6 +3249,7 @@ document.getElementById("closingSaveBtn").addEventListener("click",function(){
   toast("✓ Closing Save হয়েছে");
 });
 /* ---------- General tab events ---------- */
+document.getElementById("genDate").addEventListener("change",genUpdatePreview);
 ["genPos","genCash","genCost"].forEach(function(id){
   document.getElementById(id).addEventListener("input",function(){
     /* preview only: the focused input and its cursor are left alone */
@@ -3231,8 +3257,8 @@ document.getElementById("closingSaveBtn").addEventListener("click",function(){
   });
 });
 document.getElementById("genSaveBtn").addEventListener("click",function(){
-  var date=todayStr();
-  if(isLocked(date)){ toast("দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
+  var date=genDateVal("genDate",todayStr());
+  if(isLocked(date)){ toast(date+" দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
   var pos=r2(genVal("genPos")), cash=r2(genVal("genCash")), cost=r2(genVal("genCost"));
   var reason=(document.getElementById("genReason").value||"").trim();
   if(!pos && !cash && !cost){ toast("আগে POS, CASH বা COST-এর একটা amount বসান"); document.getElementById("genPos").focus(); return; }
@@ -3243,6 +3269,7 @@ document.getElementById("genSaveBtn").addEventListener("click",function(){
   audit("general",date+" "+e.time+" pos="+pos+" cash="+cash+" total="+e.total+" cost="+cost+" dailyCash="+e.dailyCash);
   save();
   ["genPos","genCash","genCost","genReason"].forEach(function(id){ document.getElementById(id).value=""; });
+  document.getElementById("genDate").value=todayStr();
   renderAll();
   toast("✓ General entry Save হয়েছে");
   document.getElementById("genPos").focus();
@@ -3264,13 +3291,16 @@ document.getElementById("generalList").addEventListener("click",function(ev){
   save(); renderAll(); toast("General entry মুছে গেল");
 });
 document.getElementById("generalModalWrap").addEventListener("input",function(ev){
-  if(ev.target.id==="genEditPos"||ev.target.id==="genEditCash"||ev.target.id==="genEditCost") genEditUpdatePreview();
+  if(ev.target.id==="genEditPos"||ev.target.id==="genEditCash"||ev.target.id==="genEditCost"||ev.target.id==="genEditDate") genEditUpdatePreview();
 });
 document.getElementById("generalModalWrap").addEventListener("click",function(ev){
   if(ev.target.id==="generalModalBackdrop"||ev.target.id==="genEditCancelBtn"){ closeGeneralEdit(); return; }
   if(ev.target.id!=="genEditSaveBtn") return;
   var e=generalEntries().filter(function(x){return x.id===genEditId;})[0]; if(!e){ closeGeneralEdit(); return; }
   if(isLocked(e.date)){ toast(e.date+" দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
+  var newDate=genDateVal("genEditDate",e.date);
+  if(isLocked(newDate)){ toast(newDate+" দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
+  e.date=newDate;
   e.pos=r2(genVal("genEditPos")); e.cash=r2(genVal("genEditCash")); e.cost=r2(genVal("genEditCost"));
   e.reason=(document.getElementById("genEditReason").value||"").trim();
   generalRecalcList(generalEntries()); /* this + all later entries recalculate */
