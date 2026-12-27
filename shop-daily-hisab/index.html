@@ -265,6 +265,40 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
 .modal-box h3{font-size:19px;margin-bottom:14px}
 .modal-box .grid{gap:12px}
 .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+
+/* General tab (tab 5, 2026-12-27): one entry line POS/CASH/TOTAL(auto)/
+   COST/reason/DAILY CASH(auto carry)/Save, date-wise entries below. */
+.gen-entry{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1.7fr 1.15fr auto;gap:10px;align-items:end}
+.gen-entry label{font-size:13px;letter-spacing:.4px}
+.gen-entry input{text-align:right;font-weight:700;font-size:17px;min-width:0}
+.gen-entry input.gen-reason{text-align:left;font-weight:600;font-size:15px}
+.gen-entry input.gen-auto{background:var(--soft);color:var(--green);border-color:#bcd8c6}
+.gen-entry .btn.primary{min-height:46px;padding:10px 18px;font-size:16px;white-space:nowrap}
+.gen-head,.gen-row{display:grid;grid-template-columns:150px 1fr 1fr 1fr 1fr 1.7fr 1.15fr auto;gap:10px;align-items:center;padding:9px 10px}
+.gen-head{font-size:12.5px;color:var(--muted);font-weight:800;letter-spacing:.4px;border-bottom:2px solid var(--line)}
+.gen-head>div,.gen-row>div{text-align:right;min-width:0}
+.gen-head>div:first-child,.gen-row>div:first-child{text-align:left}
+.gen-row{border-bottom:1px dashed var(--line)}
+.gen-row:nth-child(even){background:#f7faf7}
+.gen-row .num{font-weight:700}
+.gen-row .gen-daily{font-weight:800;color:var(--green)}
+.gen-row .gen-reason-cell{text-align:left;overflow-wrap:anywhere;color:var(--muted)}
+.gen-row .gen-actions{display:flex;gap:6px;justify-content:flex-end}
+.gen-datehead{font-weight:800;color:var(--green);background:var(--soft);border-radius:8px;padding:6px 10px;margin:14px 0 2px}
+@media(max-width:820px){
+  .gen-entry{grid-template-columns:1fr 1fr}
+  .gen-entry .gen-reason-wrap{grid-column:1/-1}
+  .gen-entry .btn.primary{grid-column:1/-1;width:100%}
+  .gen-head{display:none}
+  .gen-row{grid-template-columns:1fr 1fr;gap:6px 12px;padding:12px 6px}
+  .gen-row>div{text-align:right}
+  .gen-row>div::before{content:attr(data-label);display:block;font-size:11px;color:var(--muted);font-weight:800;letter-spacing:.4px;text-align:left}
+  .gen-row .gen-when{grid-column:1/-1;text-align:left;font-weight:800}
+  .gen-row .gen-when::before{display:none}
+  .gen-row .gen-reason-cell{grid-column:1/-1;text-align:left}
+  .gen-row .gen-actions{grid-column:1/-1;justify-content:flex-end}
+  .gen-row .gen-actions::before{display:none}
+}
 .wk-row{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;flex-wrap:wrap}
 .wk-row .wk-label{font-weight:700;min-width:0}
 .wk-row .wk-sub{display:block;font-size:13px;color:var(--muted);font-weight:500}
@@ -323,7 +357,7 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
     <button class="navbtn" data-part="company"><span class="nav-ic">🏢</span><span class="nav-label">২ · কোম্পানি ক্রেডিট</span></button>
     <button class="navbtn" data-part="baki"><span class="nav-ic">📒</span><span class="nav-label">৩ · বাকি / জমা</span></button>
     <button class="navbtn" data-part="bkash"><span class="nav-ic">💸</span><span class="nav-label">৪ · বিকাশ / নগদ</span></button>
-    <button class="navbtn" data-part="mobile"><span class="nav-ic">📱</span><span class="nav-label">৫ · মোবাইল / অ্যাক্সেসরিজ</span></button>
+    <button class="navbtn" data-part="general"><span class="nav-ic">🧾</span><span class="nav-label">৫ · General</span></button>
     <button class="navbtn" data-part="report"><span class="nav-ic">📊</span><span class="nav-label">৬ · দিন / মাসের রিপোর্ট</span></button>
     <button class="navbtn" data-part="settings"><span class="nav-ic">⚙️</span><span class="nav-label">৭ · Settings</span></button>
     <div class="sidefoot">Settings থেকে দোকানের mail দিয়ে Google login করলে হিসাব ওই mail-এর Drive-এ sync হবে। Login না থাকলে ডেটা এই PC-র ব্রাউজারেই থাকে।</div>
@@ -423,39 +457,29 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
       <div class="bkash-frame-wrap"><iframe id="bkashFrame" title="বিকাশ / নগদ"></iframe></div>
     </section>
 
-    <!-- 5 MOBILE -->
-    <section class="part hidden" id="part-mobile">
-      <div id="mobileSummary"></div>
+    <!-- 5 GENERAL (POS / CASH / TOTAL / COST / DAILY CASH carry) -->
+    <section class="part hidden" id="part-general">
       <div class="card">
-        <h2>📱 আজকের ফোন হিসাব</h2>
-        <div class="grid c2">
-          <div><label>আজ মোট ফোন বিক্রি (কয়টা)</label>
-            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="mbPhonesSold" placeholder="0"></div>
-          <div><label>Cash-এ ফোন বিক্রি (কয়টা)</label>
-            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="mbCashCount" placeholder="0"></div>
-          <div><label>Cash-এ ফোন বিক্রির টাকা (মেইন ক্যাশে ঢুকবে)</label>
-            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="mbCashAmount" placeholder="€"></div>
-          <div><label>Card-এ ফোন বিক্রির টাকা (ক্যাশে ঢুকবে না)</label>
-            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="mbCardAmount" placeholder="€"></div>
-          <div><label>কোন card-এ কত ঢুকলো (লিখে রাখুন)</label>
-            <input type="text" id="mbCardNote" placeholder="যেমন: Visa €500, Mastercard €300"></div>
+        <h2>🧾 General</h2>
+        <div class="gen-entry">
+          <div><label>POS</label>
+            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="genPos" placeholder="€"></div>
+          <div><label>CASH</label>
+            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="genCash" placeholder="€"></div>
+          <div><label>TOTAL</label>
+            <input type="text" class="gen-auto" id="genTotal" readonly tabindex="-1" value="€0.00"></div>
+          <div><label>COST</label>
+            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="genCost" placeholder="€"></div>
+          <div class="gen-reason-wrap"><label>Cost reason</label>
+            <input type="text" class="gen-reason" id="genReason" placeholder="Cost reason" autocomplete="off"></div>
+          <div><label>DAILY CASH</label>
+            <input type="text" class="gen-auto" id="genDaily" readonly tabindex="-1" value="€0.00"></div>
+          <button type="button" class="btn primary" id="genSaveBtn">💾 Save করুন</button>
         </div>
-        <h3 style="margin-top:16px">🧾 দোকান খরচ / ফোন কেনা</h3>
-        <p class="muted small" style="margin-bottom:10px">বাকিতে ফোন আনলে মোট কেনার টাকা বসান, আর আজ কত দিলেন সেটা বসান — বাকি রইলো নিজে বের হবে। যেমন ১০,০০০ টাকার ফোন এনে ৭,০০০ দিলে বাকি ৩,০০০।</p>
-        <div class="grid c2">
-          <div><label>আজ ফোন কেনা মোট টাকা (বাকিতে আনা)</label>
-            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="mbBuyTotal" placeholder="€"></div>
-          <div><label>আজ খরচ / ফোন কেনায় দিলাম (ক্যাশ থেকে গেল)</label>
-            <input type="text" inputmode="decimal" autocomplete="off" class="amt" id="mbPaid" placeholder="€"></div>
-        </div>
-        <div id="mbLiveLines" style="margin-top:12px"></div>
-        <div class="co-actions">
-          <button type="button" class="btn primary" id="mbSaveBtn">💾 Save করুন</button>
-          <button type="button" class="btn" id="mbCancelBtn">বাতিল</button>
-          <span id="mbSavedMark"></span>
-        </div>
+        <p class="muted small" style="margin-top:10px">TOTAL = CASH + POS · DAILY CASH = CASH − COST + আগের entry-র DAILY CASH</p>
       </div>
-      <div id="mobileHistory"></div>
+      <div id="generalList"></div>
+      <div id="generalModalWrap"></div>
     </section>
 
     <!-- 6 REPORT -->
@@ -540,7 +564,7 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
   <button data-part="company"><span class="ic">🏢</span>কোম্পানি</button>
   <button data-part="baki"><span class="ic">📒</span>বাকি/জমা</button>
   <button data-part="bkash"><span class="ic">💸</span>বিকাশ</button>
-  <button data-part="mobile"><span class="ic">📱</span>মোবাইল</button>
+  <button data-part="general"><span class="ic">🧾</span>General</button>
   <button data-part="report"><span class="ic">📊</span>রিপোর্ট</button>
   <button data-part="settings"><span class="ic">⚙️</span>Settings</button>
 </nav>
@@ -562,7 +586,7 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
 /* Shop Daily Hisab — data stays in this browser (localStorage). No server, no tracking. */
 var LS_KEY = "shopDailyHisab.v1";
 var DEFAULT_COMPANIES = ["Western Union","Ria","MoneyGram","National Exchange","iTransfer","Monty","Mondial Money","Money Pagamenti"];
-var PART_TITLES = {cash:"১ · ক্যাশ হিসাব", company:"২ · কোম্পানি ক্রেডিট", baki:"৩ · বাকি / জমা", bkash:"৪ · বিকাশ / নগদ", mobile:"৫ · মোবাইল / অ্যাক্সেসরিজ", report:"৬ · দিন / মাসের রিপোর্ট", settings:"৭ · Settings"};
+var PART_TITLES = {cash:"১ · ক্যাশ হিসাব", company:"২ · কোম্পানি ক্রেডিট", baki:"৩ · বাকি / জমা", bkash:"৪ · বিকাশ / নগদ", general:"৫ · General", report:"৬ · দিন / মাসের রিপোর্ট", settings:"৭ · Settings"};
 
 
 /* ---------- bKash/Nagad tab (uploaded terminal app) ----------
@@ -1745,7 +1769,7 @@ function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){retu
 function freshState(){
   return { v:4, simpleCompany:true,
     companies: DEFAULT_COMPANIES.map(function(name){ return {id:uid(), name:name, limit:0, openingBalance:0, openingFrom:null, commissionMode:"separate", cardMode:"company", limitHistory:[]}; }),
-    days:{}, cashSetup:null, backupMeta:{lastBackup:null,snoozeUntil:null,firstSeen:todayStr()}, baki:[], khata:[], bakiCategories:["Cash Money Transfer","বিকাশ / নগদ","Others"], events:[], audit:[], pinHash:null };
+    days:{}, general:[], cashSetup:null, backupMeta:{lastBackup:null,snoozeUntil:null,firstSeen:todayStr()}, baki:[], khata:[], bakiCategories:["Cash Money Transfer","বিকাশ / নগদ","Others"], events:[], audit:[], pinHash:null };
 }
 function migrate(st){
   if(!st.backupMeta || typeof st.backupMeta!=="object") st.backupMeta={lastBackup:null,snoozeUntil:null,firstSeen:todayStr()};
@@ -1753,6 +1777,14 @@ function migrate(st){
   if(!st.cashSetup || typeof st.cashSetup!=="object" || !st.cashSetup.date) st.cashSetup=null;
   else st.cashSetup={amount:r2(n(st.cashSetup.amount)),date:st.cashSetup.date};
   if(!st.events) st.events=[]; if(!st.audit) st.audit=[];
+  /* General tab entries (2026-12-27). Old backup/sync without them imports
+     fine. Old Mobile day data is left untouched in state.days. */
+  if(!Array.isArray(st.general)) st.general=[];
+  st.general=st.general.filter(function(e){ return e && typeof e==="object" && /^\d{4}-\d{2}-\d{2}$/.test(e.date||""); })
+    .map(function(e){ return {id:e.id||uid(),date:e.date,time:/^([01]\d|2[0-3]):[0-5]\d$/.test(e.time||"")?e.time:"",
+      createdAt:n(e.createdAt)||0,pos:r2(n(e.pos)),cash:r2(n(e.cash)),cost:r2(n(e.cost)),
+      reason:String(e.reason||""),total:0,dailyCash:0}; });
+  generalRecalcList(st.general);
   if(!Array.isArray(st.khata)) st.khata=[];
   if(!Array.isArray(st.bakiCategories)||!st.bakiCategories.length) st.bakiCategories=["Cash Money Transfer","বিকাশ / নগদ","Others"];
   /* old flat baki entries -> person ledger, nothing lost */
@@ -1993,6 +2025,40 @@ function mobileBuyBalanceBefore(date){
   return r2(bal);
 }
 function mobileCashNet(date){ var m=mobileOf(date); return r2(m.cashAmount-m.paid); }
+
+/* ---------- General tab (tab 5) ----------
+   POS, CASH, TOTAL = CASH + POS (auto), COST + reason,
+   DAILY CASH = CASH - COST + previous chronological entry's DAILY CASH.
+   POS/TOTAL never enter DAILY CASH, and General never touches Main Cash.
+   total/dailyCash are derived: the whole carry chain recalculates in
+   chronological order after every save/edit/delete. */
+function generalEntries(){ if(!Array.isArray(state.general)) state.general=[]; return state.general; }
+function generalSortCmp(a,b){
+  if(a.date!==b.date) return a.date<b.date?-1:1;
+  var ta=a.time||"", tb=b.time||"";
+  if(ta!==tb) return ta<tb?-1:1;
+  if(n(a.createdAt)!==n(b.createdAt)) return n(a.createdAt)-n(b.createdAt);
+  return String(a.id)<String(b.id)?-1:1;
+}
+function generalRecalcList(list){
+  var carry=0;
+  (list||[]).slice().sort(generalSortCmp).forEach(function(e){
+    e.total=r2(n(e.cash)+n(e.pos));
+    e.dailyCash=r2(n(e.cash)-n(e.cost)+carry);
+    carry=e.dailyCash;
+  });
+  return carry;
+}
+function generalCarry(){ return generalRecalcList(generalEntries()); }
+function generalCarryBefore(id){
+  generalRecalcList(generalEntries());
+  var sorted=generalEntries().slice().sort(generalSortCmp), carry=0;
+  for(var i=0;i<sorted.length;i++){
+    if(sorted[i].id===id) return carry;
+    carry=n(sorted[i].dailyCash);
+  }
+  return carry;
+}
 function cashExpected(date){
   var d=day(date,false), net=companyDayNetCash(date), bk=bakiDayNet(date);
   return r2(openingFor(date).value + n(d.cashIn) - n(d.cashOut) + net.net + bk.net + mobileCashNet(date));
@@ -2927,84 +2993,79 @@ function khataSheetHtml(kind){
 
 function monthOf(date){ return date.slice(0,7); }
 
-var mbDraft=null, mbLastSavedDate=null, mbHist={month:"",from:"",to:""};
-var MB_FIELDS=[["mbPhonesSold","phonesSold"],["mbCashCount","cashCount"],["mbCashAmount","cashAmount"],
-  ["mbCardAmount","cardAmount"],["mbCardNote","cardNote"],["mbBuyTotal","buyTotal"],["mbPaid","paid"]];
-function mbDraftFor(){
-  if(mbDraft && mbDraft.date===currentDate) return mbDraft;
-  var m=mobileOf(currentDate);
-  mbDraft={date:currentDate,phonesSold:m.phonesSold||"",cashCount:m.cashCount||"",
-    cashAmount:m.cashAmount||"",cardAmount:m.cardAmount||"",cardNote:m.cardNote||"",
-    buyTotal:m.buyTotal||"",paid:m.paid||""};
-  return mbDraft;
+/* ---------- General tab rendering ---------- */
+var genEditId=null;
+function genVal(id){ var el=document.getElementById(id); return el?n(el.value):0; }
+function genUpdatePreview(){
+  var pos=genVal("genPos"), cash=genVal("genCash"), cost=genVal("genCost");
+  var t=document.getElementById("genTotal"), d=document.getElementById("genDaily");
+  if(t) t.value=fmt(r2(cash+pos));
+  if(d) d.value=fmt(r2(cash-cost+generalCarry()));
 }
-function mbDirty(){
-  var dr=mbDraftFor(), m=mobileOf(currentDate);
-  return n(dr.phonesSold)!==m.phonesSold||n(dr.cashCount)!==m.cashCount||
-    r2(n(dr.cashAmount))!==m.cashAmount||r2(n(dr.cardAmount))!==m.cardAmount||
-    (dr.cardNote||"")!==m.cardNote||r2(n(dr.buyTotal))!==m.buyTotal||r2(n(dr.paid))!==m.paid;
-}
-function mbBuyBalanceDraft(){
-  var dr=mbDraftFor();
-  return r2(mobileBuyBalanceBefore(currentDate)+n(dr.buyTotal)-n(dr.paid));
-}
-function renderMobile(){
-  var m=mobileOf(currentDate), dr=mbDraftFor(), bal=mbBuyBalanceDraft();
-  var boxes=
-    box("work","📱 আজ ফোন বিক্রি",String(n(dr.phonesSold)||0)+" টা","cash "+(n(dr.cashCount)||0)+" টা")+
-    box("work","💶 ফোন cash টাকা",fmt(n(dr.cashAmount)),"মেইন ক্যাশে ঢুকবে")+
-    box("paid","💳 ফোন card টাকা",fmt(n(dr.cardAmount)),dr.cardNote?esc(dr.cardNote):"ক্যাশে ঢুকবে না")+
-    (bal>=0?box("owed","🧾 ফোন কেনার বাকি রইলো",fmt(bal),"দোকান খরচ/কেনা")
-           :box("mine","🧾 বেশি দিলাম / advance",fmt(-bal),"দোকান খরচ/কেনা"));
-  document.getElementById("mobileSummary").innerHTML='<div class="cash-boxes">'+boxes+"</div>";
-  MB_FIELDS.forEach(function(pair){
-    var el=document.getElementById(pair[0]); if(!el) return;
-    if(document.activeElement!==el) el.value=dr[pair[1]];
-    el.disabled=isLocked(currentDate);
+function renderGeneral(){
+  genUpdatePreview();
+  var locked=isLocked(todayStr());
+  ["genPos","genCash","genCost","genReason","genSaveBtn"].forEach(function(id){
+    var el=document.getElementById(id); if(el) el.disabled=locked;
   });
-  document.getElementById("mbSaveBtn").disabled=isLocked(currentDate);
-  var prev=mobileBuyBalanceBefore(currentDate);
-  document.getElementById("mbLiveLines").innerHTML=
-    line("আগের ফোন কেনার বাকি",fmt(prev))+
-    line("＋ আজ ফোন কেনা",fmt(n(dr.buyTotal)))+
-    line("− আজ দিলাম",fmt(-n(dr.paid)))+
-    '<div class="rowline total"><span>'+(bal>=0?"বাকি রইলো":"বেশি দিলাম")+'</span><span class="num">'+fmt(Math.abs(bal))+"</span></div>";
-  document.getElementById("mbSavedMark").innerHTML=mbDirty()?'<span class="co-unsaved">● Save হয়নি</span>'
-    :(mbLastSavedDate===currentDate?'<span class="co-saved">✓ Save হয়েছে</span>':"");
-  renderMobileHistory();
-  function box(cls,t,v,sub){ return '<div class="co-box '+cls+'"><div class="t">'+t+'</div><div class="v num">'+v+'</div><div class="s">'+sub+"</div></div>"; }
-  function line(a,b){ return '<div class="rowline"><span>'+a+'</span><span class="num">'+b+"</span></div>"; }
+  var el=document.getElementById("generalList"); if(!el) return;
+  generalRecalcList(generalEntries());
+  var sorted=generalEntries().slice().sort(generalSortCmp).reverse(); /* newest first */
+  if(!sorted.length){
+    el.innerHTML='<div class="card"><p class="muted">এখনো কোনো General entry নেই। উপরে POS / CASH / COST বসিয়ে Save করুন।</p></div>';
+    return;
+  }
+  var html='<div class="card"><div class="gen-head"><div>তারিখ</div><div>POS</div><div>CASH</div><div>TOTAL</div><div>COST</div><div style="text-align:left">Cost reason</div><div>DAILY CASH</div><div></div></div>';
+  var lastDate=null;
+  sorted.forEach(function(e){
+    if(e.date!==lastDate){ html+='<div class="gen-datehead">'+esc(e.date)+'</div>'; lastDate=e.date; }
+    var lk=isLocked(e.date);
+    html+='<div class="gen-row">'+
+      '<div class="gen-when">'+esc(e.date)+(e.time?' · <span class="muted txn-time">'+esc(e.time)+'</span>':"")+'</div>'+
+      '<div class="num" data-label="POS">'+fmt(n(e.pos))+'</div>'+
+      '<div class="num" data-label="CASH">'+fmt(n(e.cash))+'</div>'+
+      '<div class="num" data-label="TOTAL"><b>'+fmt(n(e.total))+'</b></div>'+
+      '<div class="num" data-label="COST">'+fmt(n(e.cost))+'</div>'+
+      '<div class="gen-reason-cell" data-label="Cost reason">'+(e.reason?esc(e.reason):"—")+'</div>'+
+      '<div class="num gen-daily" data-label="DAILY CASH">'+fmt(n(e.dailyCash))+'</div>'+
+      '<div class="gen-actions">'+
+        '<button type="button" class="btn small" data-genedit="'+esc(e.id)+'" '+(lk?"disabled":"")+'>✏️ সম্পাদনা</button>'+
+        '<button type="button" class="btn small danger" data-gendel="'+esc(e.id)+'" '+(lk?"disabled":"")+'>🗑️ মুছুন</button>'+
+      '</div></div>';
+  });
+  el.innerHTML=html+"</div>";
 }
-function renderMobileHistory(){
-  var el=document.getElementById("mobileHistory"); if(!el) return;
-  var dates=Object.keys(state.days).filter(function(ds){
-    var m=(state.days[ds]||{}).mobile; if(!m) return false;
-    if(mbHist.month && monthOf(ds)!==mbHist.month) return false;
-    if(mbHist.from && ds<mbHist.from) return false;
-    if(mbHist.to && ds>mbHist.to) return false;
-    return true;
-  }).sort();
-  var t={sold:0,cashCount:0,cash:0,card:0,buy:0,paid:0};
-  var rows=dates.map(function(ds){ var m=mobileOf(ds);
-    t.sold+=m.phonesSold;t.cashCount+=m.cashCount;t.cash+=m.cashAmount;t.card+=m.cardAmount;t.buy+=m.buyTotal;t.paid+=m.paid;
-    var bal=r2(mobileBuyBalanceBefore(ds)+m.buyTotal-m.paid);
-    return "<tr><td>"+ds+'</td><td class="num">'+m.phonesSold+'</td><td class="num">'+m.cashCount+
-      '</td><td class="num">'+fmt(m.cashAmount)+'</td><td class="num">'+fmt(m.cardAmount)+
-      '</td><td class="num">'+fmt(m.buyTotal)+'</td><td class="num">'+fmt(m.paid)+
-      '</td><td class="num">'+(bal>=0?fmt(bal):"বেশি "+fmt(-bal))+"</td></tr>";
-  }).join("");
-  el.innerHTML='<div class="card"><h2>📊 ফোন হিসাব summary (দিন / মাস)</h2>'+
-    '<div class="co-hist-filters" style="grid-template-columns:repeat(3,1fr)">'+
-    '<div><label>মাস বাছুন</label><input type="month" id="mbHistMonth" value="'+mbHist.month+'"></div>'+
-    '<div><label>তারিখ থেকে</label><input type="date" id="mbHistFrom" value="'+mbHist.from+'"></div>'+
-    '<div><label>তারিখ পর্যন্ত</label><input type="date" id="mbHistTo" value="'+mbHist.to+'"></div></div>'+
-    '<button type="button" class="btn small" id="mbHistClear">Filter মুছুন</button>'+
-    '<div style="overflow-x:auto;margin-top:12px"><table><tr><th>তারিখ</th><th>ফোন বিক্রি</th><th>Cash ফোন</th><th>Cash টাকা</th><th>Card টাকা</th><th>ফোন কেনা</th><th>দিলাম</th><th>বাকি রইলো</th></tr>'+
-    (rows||'<tr><td colspan="8" class="muted">এই filter-এ save করা কোনো হিসাব নেই।</td></tr>')+
-    '<tr><td><b>মোট</b></td><td class="num"><b>'+t.sold+'</b></td><td class="num"><b>'+t.cashCount+
-    '</b></td><td class="num"><b>'+fmt(t.cash)+'</b></td><td class="num"><b>'+fmt(t.card)+
-    '</b></td><td class="num"><b>'+fmt(t.buy)+'</b></td><td class="num"><b>'+fmt(t.paid)+'</b></td><td></td></tr>'+
-    "</table></div></div>";
+function genEditUpdatePreview(){
+  var pos=genVal("genEditPos"), cash=genVal("genEditCash"), cost=genVal("genEditCost");
+  var t=document.getElementById("genEditTotal"), d=document.getElementById("genEditDaily");
+  if(t) t.value=fmt(r2(cash+pos));
+  if(d) d.value=fmt(r2(cash-cost+generalCarryBefore(genEditId)));
+}
+function closeGeneralEdit(){
+  genEditId=null;
+  var w=document.getElementById("generalModalWrap"); if(w) w.innerHTML="";
+}
+function openGeneralEdit(id){
+  var e=generalEntries().filter(function(x){return x.id===id;})[0]; if(!e) return;
+  if(isLocked(e.date)){ toast(e.date+" দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
+  genEditId=id;
+  document.getElementById("generalModalWrap").innerHTML=
+    '<div class="modal-backdrop no-print" id="generalModalBackdrop"><div class="modal-box" role="dialog" aria-modal="true">'+
+    '<h3>🧾 General entry সম্পাদনা</h3>'+
+    '<p class="muted small" style="margin-bottom:12px">'+esc(e.date)+(e.time?" · "+esc(e.time):"")+'</p>'+
+    '<div class="grid c2">'+
+      '<div><label>POS</label><input type="text" inputmode="decimal" autocomplete="off" class="amt" id="genEditPos" value="'+(n(e.pos)||"")+'"></div>'+
+      '<div><label>CASH</label><input type="text" inputmode="decimal" autocomplete="off" class="amt" id="genEditCash" value="'+(n(e.cash)||"")+'"></div>'+
+      '<div><label>TOTAL</label><input type="text" class="gen-auto" id="genEditTotal" readonly tabindex="-1"></div>'+
+      '<div><label>COST</label><input type="text" inputmode="decimal" autocomplete="off" class="amt" id="genEditCost" value="'+(n(e.cost)||"")+'"></div>'+
+      '<div><label>Cost reason</label><input type="text" id="genEditReason" value="'+esc(e.reason||"")+'" autocomplete="off"></div>'+
+      '<div><label>DAILY CASH</label><input type="text" class="gen-auto" id="genEditDaily" readonly tabindex="-1"></div>'+
+    '</div>'+
+    '<div class="modal-actions"><button type="button" class="btn" id="genEditCancelBtn">বাতিল</button>'+
+    '<button type="button" class="btn primary" id="genEditSaveBtn">💾 Save করুন</button></div>'+
+    '</div></div>';
+  genEditUpdatePreview();
+  var p=document.getElementById("genEditPos"); if(p) p.focus();
 }
 function renderReport(){
   var m=document.getElementById("monthInput").value || monthOf(currentDate);
@@ -3068,7 +3129,7 @@ function renderReport(){
 }
 function renderAll(){
   document.getElementById("partTitle").textContent=PART_TITLES[currentPart];
-  ["cash","company","baki","bkash","mobile","report","settings"].forEach(function(p){
+  ["cash","company","baki","bkash","general","report","settings"].forEach(function(p){
     document.getElementById("part-"+p).classList.toggle("hidden",p!==currentPart);
   });
   document.querySelectorAll("[data-part]").forEach(function(b){
@@ -3078,7 +3139,7 @@ function renderAll(){
   document.documentElement.classList.toggle("bkash-noscroll",currentPart==="bkash");
   document.body.classList.toggle("bkash-noscroll",currentPart==="bkash");
   if(currentPart==="bkash") ensureBkashFrame();
-  renderLockBar(); renderTiles(); renderCash(); renderCompanies(); renderBaki(); renderMobile(); renderReport(); renderWeeklyBackupStatus();
+  renderLockBar(); renderTiles(); renderCash(); renderCompanies(); renderBaki(); renderGeneral(); renderReport(); renderWeeklyBackupStatus();
   document.getElementById("lockNowBtn").classList.toggle("hidden",!state.pinHash);
   var rpw=document.getElementById("resetPinWrap"); if(rpw) rpw.classList.toggle("hidden",!state.pinHash);
   if(window.IBA5Sync) window.IBA5Sync.renderStatus();
@@ -3126,10 +3187,10 @@ document.querySelectorAll("[data-part]").forEach(function(b){
     /* Tab switch is a natural moment to pull the other PC's entries. */
     if(window.IBA5Sync&&window.IBA5Sync.pullNow) window.IBA5Sync.pullNow("tab"); });
 });
-document.getElementById("dateInput").addEventListener("change",function(e){ if(e.target.value){ currentDate=e.target.value; cashDraft=null; closingOpen=false; mbDraft=null; renderAll(); }});
-document.getElementById("prevDayBtn").addEventListener("click",function(){ currentDate=shiftDate(currentDate,-1); cashDraft=null; closingOpen=false; mbDraft=null; renderAll(); });
-document.getElementById("nextDayBtn").addEventListener("click",function(){ currentDate=shiftDate(currentDate,1); cashDraft=null; closingOpen=false; mbDraft=null; renderAll(); });
-document.getElementById("todayBtn").addEventListener("click",function(){ currentDate=todayStr(); cashDraft=null; closingOpen=false; mbDraft=null; renderAll(); });
+document.getElementById("dateInput").addEventListener("change",function(e){ if(e.target.value){ currentDate=e.target.value; cashDraft=null; closingOpen=false; renderAll(); }});
+document.getElementById("prevDayBtn").addEventListener("click",function(){ currentDate=shiftDate(currentDate,-1); cashDraft=null; closingOpen=false; renderAll(); });
+document.getElementById("nextDayBtn").addEventListener("click",function(){ currentDate=shiftDate(currentDate,1); cashDraft=null; closingOpen=false; renderAll(); });
+document.getElementById("todayBtn").addEventListener("click",function(){ currentDate=todayStr(); cashDraft=null; closingOpen=false; renderAll(); });
 document.getElementById("monthInput").addEventListener("change",renderReport);
 document.getElementById("printBtn").addEventListener("click",function(){
   renderReport();
@@ -3162,39 +3223,59 @@ document.getElementById("closingSaveBtn").addEventListener("click",function(){
   cashLastSavedDate=currentDate; save(); renderAll();
   toast("✓ Closing Save হয়েছে");
 });
-MB_FIELDS.forEach(function(pair){
-  document.getElementById(pair[0]).addEventListener("input",function(e){
-    if(isLocked(currentDate)){ toast("দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); renderAll(); return; }
-    mbDraftFor()[pair[1]]=e.target.value;
-    if(mbLastSavedDate===currentDate) mbLastSavedDate=null;
-    /* summary boxes + baki line update, focused input untouched */
-    var active=document.activeElement, val=active?active.value:null;
-    renderMobile();
-    if(active && document.activeElement!==active){ active.focus(); }
+/* ---------- General tab events ---------- */
+["genPos","genCash","genCost"].forEach(function(id){
+  document.getElementById(id).addEventListener("input",function(){
+    /* preview only: the focused input and its cursor are left alone */
+    genUpdatePreview();
   });
 });
-document.getElementById("mbSaveBtn").addEventListener("click",function(){
-  if(isLocked(currentDate)){ toast("দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
-  var dr=mbDraftFor(), d=day(currentDate,true);
-  d.mobile={phonesSold:n(dr.phonesSold),cashCount:n(dr.cashCount),cashAmount:r2(n(dr.cashAmount)),
-    cardAmount:r2(n(dr.cardAmount)),cardNote:(dr.cardNote||"").trim(),buyTotal:r2(n(dr.buyTotal)),paid:r2(n(dr.paid))};
-  audit("mobile",currentDate+" sold="+d.mobile.phonesSold+" cash="+d.mobile.cashAmount+" card="+d.mobile.cardAmount);
-  mbLastSavedDate=currentDate; save(); renderAll();
-  toast("✓ ফোন হিসাব Save হয়েছে");
+document.getElementById("genSaveBtn").addEventListener("click",function(){
+  var date=todayStr();
+  if(isLocked(date)){ toast("দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
+  var pos=r2(genVal("genPos")), cash=r2(genVal("genCash")), cost=r2(genVal("genCost"));
+  var reason=(document.getElementById("genReason").value||"").trim();
+  if(!pos && !cash && !cost){ toast("আগে POS, CASH বা COST-এর একটা amount বসান"); document.getElementById("genPos").focus(); return; }
+  var e={id:uid(),date:date,time:nowTimeStr(),createdAt:Date.now(),
+    pos:pos,cash:cash,cost:cost,reason:reason,total:0,dailyCash:0};
+  generalEntries().push(e);
+  generalRecalcList(generalEntries());
+  audit("general",date+" "+e.time+" pos="+pos+" cash="+cash+" total="+e.total+" cost="+cost+" dailyCash="+e.dailyCash);
+  save();
+  ["genPos","genCash","genCost","genReason"].forEach(function(id){ document.getElementById(id).value=""; });
+  renderAll();
+  toast("✓ General entry Save হয়েছে");
+  document.getElementById("genPos").focus();
 });
-document.getElementById("mbCancelBtn").addEventListener("click",function(){
-  mbDraft=null; renderMobile();
+document.getElementById("generalList").addEventListener("click",function(ev){
+  var ed=ev.target.closest("[data-genedit]"), del=ev.target.closest("[data-gendel]");
+  if(ed){ openGeneralEdit(ed.getAttribute("data-genedit")); return; }
+  if(!del) return;
+  var id=del.getAttribute("data-gendel");
+  var e=generalEntries().filter(function(x){return x.id===id;})[0]; if(!e) return;
+  if(isLocked(e.date)){ toast(e.date+" দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
+  generalRecalcList(generalEntries());
+  if(!confirm("General entry মুছে ফেলবেন?\n"+e.date+(e.time?" · "+e.time:"")+
+    "\nPOS "+fmt(n(e.pos))+" · CASH "+fmt(n(e.cash))+" · TOTAL "+fmt(n(e.total))+
+    "\nCOST "+fmt(n(e.cost))+(e.reason?" ("+e.reason+")":"")+" · DAILY CASH "+fmt(n(e.dailyCash)))) return;
+  state.general=generalEntries().filter(function(x){return x.id!==id;});
+  generalRecalcList(generalEntries());
+  audit("general-delete",e.date+" pos="+n(e.pos)+" cash="+n(e.cash)+" cost="+n(e.cost));
+  save(); renderAll(); toast("General entry মুছে গেল");
 });
-document.getElementById("mobileHistory").addEventListener("change",function(e){
-  if(e.target.id==="mbHistMonth"){ mbHist.month=e.target.value; mbHist.from=""; mbHist.to=""; }
-  else if(e.target.id==="mbHistFrom") mbHist.from=e.target.value;
-  else if(e.target.id==="mbHistTo") mbHist.to=e.target.value;
-  else return;
-  renderMobileHistory();
+document.getElementById("generalModalWrap").addEventListener("input",function(ev){
+  if(ev.target.id==="genEditPos"||ev.target.id==="genEditCash"||ev.target.id==="genEditCost") genEditUpdatePreview();
 });
-document.getElementById("mobileHistory").addEventListener("click",function(e){
-  if(e.target.id!=="mbHistClear") return;
-  mbHist={month:"",from:"",to:""}; renderMobileHistory();
+document.getElementById("generalModalWrap").addEventListener("click",function(ev){
+  if(ev.target.id==="generalModalBackdrop"||ev.target.id==="genEditCancelBtn"){ closeGeneralEdit(); return; }
+  if(ev.target.id!=="genEditSaveBtn") return;
+  var e=generalEntries().filter(function(x){return x.id===genEditId;})[0]; if(!e){ closeGeneralEdit(); return; }
+  if(isLocked(e.date)){ toast(e.date+" দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
+  e.pos=r2(genVal("genEditPos")); e.cash=r2(genVal("genEditCash")); e.cost=r2(genVal("genEditCost"));
+  e.reason=(document.getElementById("genEditReason").value||"").trim();
+  generalRecalcList(generalEntries()); /* this + all later entries recalculate */
+  audit("general-edit",e.date+" pos="+e.pos+" cash="+e.cash+" total="+e.total+" cost="+e.cost+" dailyCash="+e.dailyCash);
+  save(); closeGeneralEdit(); renderAll(); toast("✓ General entry বদলানো হলো");
 });
 document.getElementById("companyList").addEventListener("input",function(e){
   var cid=e.target.getAttribute("data-company"), f=e.target.getAttribute("data-field");
@@ -3314,8 +3395,8 @@ document.addEventListener("focusout",function(e){
   var cid=el.getAttribute("data-company"), f=el.getAttribute("data-field");
   if(cid&&f){ var d=coDraft(cid); d[f]=el.value; companyDrafts[coDraftKey(cid)]=d; coUpdateLive(cid); }
   else if(el.id==="countedCash"||el.id==="cashIn"||el.id==="cashOut"){ cashDraftFor()[el.id]=el.value; renderClosingDiff(); }
-  else if(el.id.indexOf("mb")===0){ var mp=MB_FIELDS.filter(function(x){return x[0]===el.id;})[0];
-    if(mp){ mbDraftFor()[mp[1]]=el.value; renderMobile(); } }
+  else if(el.id.indexOf("genEdit")===0){ genEditUpdatePreview(); }
+  else if(el.id.indexOf("gen")===0){ genUpdatePreview(); }
 });
 document.getElementById("khataSearch").addEventListener("input",function(e){
   khataF().query=e.target.value; renderBaki();
@@ -3344,7 +3425,7 @@ document.getElementById("khataFilterBtn").addEventListener("click",function(){
 document.getElementById("khataFilterCancelBtn").addEventListener("click",function(){
   khataClearFilter(); khataForm=null; renderBaki();
 });
-document.addEventListener("keydown",function(e){ if(e.key==="Escape" && khataForm) closeKhataModal(); });
+document.addEventListener("keydown",function(e){ if(e.key!=="Escape") return; if(khataForm) closeKhataModal(); if(genEditId) closeGeneralEdit(); });
 document.getElementById("khataPdfBtn").addEventListener("click",function(){
   document.getElementById("khataPrint").innerHTML=khataSheetHtml(khataKind);
   document.body.classList.remove("printing-report");
@@ -3651,7 +3732,7 @@ window.SDH={getState:function(){return state;},
   freshState:freshState, hashPin:hashPin, downloadBackup:downloadBackup,
   companyPos:companyPos,openingPos:openingPos,companyDayNetCash:companyDayNetCash,bakiDayNet:bakiDayNet,sendGross:sendGross,cardGross:cardGross,migrate:migrate,
   cashExpected:cashExpected,bakiBalances:bakiBalances,khataBalance:khataBalance,khataDayNet:khataDayNet,khataOutstanding:khataOutstanding,bakiOutstandingSplit:bakiOutstandingSplit,isBkashNagadCategory:isBkashNagadCategory,bakiTotals:bakiTotals,khataSerialList:khataSerialList,personCard:personCard,personRowMeta:personRowMeta,khataSheetHtml:khataSheetHtml,refreshArchived:refreshArchived,khataLiveTxns:khataLiveTxns,khataDeletedList:khataDeletedList,khataTotals:khataTotals,
-  setDate:function(d){currentDate=d;renderAll();},renderAll:renderAll,
+  setDate:function(d){currentDate=d;renderAll();},renderAll:renderAll,generalEntries:generalEntries,generalRecalcList:generalRecalcList,renderGeneral:renderGeneral,
   setPart:function(p){currentPart=p;renderAll();},toast:toast,bkashSnapshot:bkashSnapshot,bkashApplyData:bkashApplyData,bkashClearData:bkashClearData,bkashHasData:bkashHasData,BKASH_KEYS:BKASH_KEYS,ensureBkashFrame:ensureBkashFrame,fitBkashFrame:fitBkashFrame,bkashZoom:function(){return BKASH_ZOOM;},bkashZoomForWidth:bkashZoomForWidth,weeklyBackupDue:weeklyBackupDue,weeklyNextDue:weeklyNextDue,backupKhataSheetHtml:backupKhataSheetHtml,backupSummarySheetHtml:backupSummarySheetHtml,openBackupCenter:openBackupCenter,markBackupItemDone:markBackupItemDone};
 </script>
 
@@ -3693,7 +3774,7 @@ function restoreCachedToken(){
 }
 function hashStr(s){ let h1=0x811c9dc5,h2=5381; for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1^=c;h1=Math.imul(h1,0x01000193);h2=((h2<<5)+h2+c)|0;} return (h1>>>0).toString(16)+"-"+(h2>>>0).toString(16)+"-"+s.length; }
 function localHash(){ return hashStr(JSON.stringify(window.SDH.getState())+"|bkash|"+JSON.stringify(window.SDH.bkashSnapshot())); }
-function isEmptyState(st){ return !st || (Object.keys(st.days||{}).length===0 && (st.baki||[]).length===0 && (st.khata||[]).length===0 && (st.companies||[]).every(c=>!c.limit&&!c.openingBalance) && !st.cashSetup && !(window.SDH&&window.SDH.bkashHasData&&window.SDH.bkashHasData())); }
+function isEmptyState(st){ return !st || (Object.keys(st.days||{}).length===0 && (st.baki||[]).length===0 && (st.khata||[]).length===0 && (st.general||[]).length===0 && (st.companies||[]).every(c=>!c.limit&&!c.openingBalance) && !st.cashSetup && !(window.SDH&&window.SDH.bkashHasData&&window.SDH.bkashHasData())); }
 function setStatus(t){ statusText=t; renderStatus(); }
 function renderStatus(){
   const el=document.getElementById("syncStatus"); if(el) el.textContent=statusText;
@@ -4078,6 +4159,10 @@ var LANG_KEY="iba5.lang";
 var lang="bn";
 try{ lang=localStorage.getItem(LANG_KEY)==="en"?"en":"bn"; }catch(e){}
 var D={
+"সম্পাদনা":"Edit","General entry সম্পাদনা":"Edit General entry","General entry মুছে ফেলবেন?":"Delete this General entry?",
+"এখনো কোনো General entry নেই। উপরে POS / CASH / COST বসিয়ে Save করুন।":"No General entries yet. Enter POS / CASH / COST above and Save.",
+"General entry Save হয়েছে":"General entry saved","General entry বদলানো হলো":"General entry updated","General entry মুছে গেল":"General entry deleted",
+"আগে POS, CASH বা COST-এর একটা amount বসান":"Enter a POS, CASH or COST amount first","আগের entry-র":"previous entry's",
 "Menu লুকান":"Hide menu","Menu দেখান":"Show menu","Deleted-এ কিছু নেই।":"Nothing in Deleted.","Deleted entry":"Deleted entry",
 "Delete-এর কারণ (লাগবেই)":"Delete reason (required)","Delete-এর কারণ লিখুন":"Write the delete reason",
 "Deleted-এ পাঠান":"Send to Deleted","Entry Deleted-এ গেল":"Entry moved to Deleted",
