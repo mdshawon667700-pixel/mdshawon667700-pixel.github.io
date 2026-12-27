@@ -133,15 +133,32 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
   padding:14px;border:0;background:#fff;cursor:pointer;color:var(--ink)}
 .person .pheadbtn:hover{background:var(--soft)}
 .person .pname{font-size:18px;font-weight:800;min-width:0;overflow-wrap:anywhere}
-.person .pmeta{flex:1 1 auto;min-width:0;text-align:center;padding:0 10px;font-size:12.5px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media (max-width:520px){.person .pmeta{font-size:11px;padding:0 6px;text-align:left}}
-.person .ptotal{font-size:22px;font-weight:800;white-space:nowrap}
+/* Collapsed row fixed columns: [name flexible][meta fixed][amount fixed]
+   so category/date start at the same x on every row, whatever the name
+   or amount length (Shawon's photo 2026-12-27: dates looked scattered). */
+.person .pheadbtn.prow{display:grid;grid-template-columns:minmax(0,1fr) 308px 182px;column-gap:12px;align-items:center}
+.person .prow .pname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.person .pmeta{display:grid;grid-template-columns:158px minmax(0,1fr);column-gap:10px;align-items:center;min-width:0;
+  font-size:12.5px;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
+.person .pmeta.nocat{grid-template-columns:minmax(0,1fr)}
+.person .pcat{justify-self:start;max-width:158px;text-align:center;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+.person .pdate{white-space:nowrap;font-variant-numeric:tabular-nums}
+.person .ptotal{font-size:22px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.person .prow .ptotal{text-align:right}
+@media (max-width:760px){
+  .person .pheadbtn.prow{grid-template-columns:minmax(0,1fr) 138px auto;column-gap:8px;padding:12px 10px}
+  .person .prow .pname{font-size:15px}
+  .person .pmeta{display:flex;flex-direction:column;align-items:flex-start;gap:3px;font-size:11px}
+  .person .pcat{max-width:138px;font-size:11px;padding:1px 7px}
+  .person .prow .ptotal{font-size:17px}
+}
 .person .chev{color:var(--muted);font-weight:800;flex:0 0 auto}
 .person .pbody{padding:0 14px 14px;border-top:1px dashed var(--line)}
 .person.pinned{border-color:var(--green2);background:#f4fbf6}
 .person .pheadrow{display:flex;align-items:stretch}
 .person .pheadrow .pheadbtn{flex:1;min-width:0;width:auto;background:transparent}
-.person .pinbtn{flex:0 0 auto;align-self:center;margin-right:10px;white-space:nowrap}
+.person .pinbtn{flex:0 0 auto;width:88px;text-align:center;align-self:center;margin-right:10px;white-space:nowrap}
+@media (max-width:760px){.person .pinbtn{width:74px;margin-right:6px;padding-left:2px;padding-right:2px}}
 .person .pinbtn.on{background:var(--green);color:#fff;border-color:var(--green)}
 .khata-filter{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:4px;width:100%}
 .khata-filter>div{min-width:0;width:100%}
@@ -2482,20 +2499,38 @@ function bindKhataForm(){
     }
   });
 }
-function personRowMeta(k){
-  /* Collapsed-row small line: category (baki only) + latest live entry
-     date/time, so Shawon can tell which category and when, without expanding.
-     Old entries without recorded time show date only. */
-  var live=khataLiveTxns(k); if(!live.length) return "";
+function prettyRowDate(iso){
+  var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||""); if(!m) return iso||"";
+  var mon=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m[2]-1];
+  return mon ? (+m[3])+" "+mon+" "+m[1] : iso;
+}
+function personRowMetaParts(k){
+  /* Collapsed-row meta: category (baki only, always shown, Others fallback
+     for empty/missing without mutating stored data) + latest live entry
+     date/time. Old entries without recorded time show date only. */
+  var live=khataLiveTxns(k); if(!live.length) return {category:"",dateText:""};
   var latest=live[0];
   live.forEach(function(t){
     var a=(t.date||"")+" "+(txnTime(t)||""), b=(latest.date||"")+" "+(txnTime(latest)||"");
     if(a>=b) latest=t;
   });
-  var parts=[];
-  if(k.kind==="baki" && k.category) parts.push(k.category);
-  if(latest.date) parts.push(txnDateTimeText(latest));
+  var tm=txnTime(latest);
+  return {
+    category:(k.kind==="baki" ? ((k.category||"").trim()||"Others") : ""),
+    dateText:(latest.date ? prettyRowDate(latest.date)+(tm?" · "+tm:"") : "")
+  };
+}
+function personRowMeta(k){
+  var p=personRowMetaParts(k), parts=[];
+  if(p.category) parts.push(p.category);
+  if(p.dateText) parts.push(p.dateText);
   return parts.join(" · ");
+}
+function personRowMetaHtml(k){
+  var p=personRowMetaParts(k);
+  return '<span class="pmeta'+(p.category?"":" nocat")+'">'+
+    (p.category?'<span class="chip blue pcat">'+esc(p.category)+'</span>':"")+
+    (p.dateText?'<span class="pdate">'+esc(p.dateText)+'</span>':"")+'</span>';
 }
 function personCard(k,serial){
   var bal=khataBalance(k), locked=isLocked(currentDate);
@@ -2525,9 +2560,9 @@ function personCard(k,serial){
   var pinBtn = (k.kind==="joma" && !k.archived)
     ? '<button type="button" class="btn small pinbtn'+(isPinned?" on":"")+'" data-khpin="'+k.id+'" aria-pressed="'+isPinned+'" title="'+(isPinned?"Pin খুলুন":"উপরে pin করুন")+'">📌 '+(isPinned?"Unpin":"Pin")+'</button>'
     : "";
-  var head='<div class="pheadrow"><button type="button" class="pheadbtn" data-khtoggle="'+k.id+'" aria-expanded="'+expanded+'" title="Click করলে history খুলবে/বন্ধ হবে">'+
+  var head='<div class="pheadrow"><button type="button" class="pheadbtn prow" data-khtoggle="'+k.id+'" aria-expanded="'+expanded+'" title="Click করলে history খুলবে/বন্ধ হবে">'+
     '<span class="pname">'+serial+'. '+(isPinned?"📌 ":"")+esc(k.name)+'</span>'+
-    (personRowMeta(k)?'<span class="pmeta">'+esc(personRowMeta(k))+'</span>':"")+
+    personRowMetaHtml(k)+
     '<span class="ptotal num '+(bal<0?"neg":"")+'">'+fmt(bal)+' <span class="chev">'+(expanded?"▾":"▸")+'</span></span></button>'+pinBtn+'</div>';
   if(!expanded) return '<div class="person'+(isPinned?" pinned":"")+'">'+head+'</div>';
   return '<div class="person'+(isPinned?" pinned":"")+'">'+head+'<div class="pbody">'+
