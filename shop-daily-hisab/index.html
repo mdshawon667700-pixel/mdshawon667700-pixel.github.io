@@ -114,14 +114,17 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
 /* bKash/Nagad tab: uploaded terminal app, fully isolated in an iframe.
    Full-page (2026-12-27, Shawon's photo): the tab uses the whole content
    width and the iframe auto-grows to the embedded app's full content
-   height, so there is no inner scrollbar — the outer page scrolls once. */
-.main.bkash-full{max-width:none;padding:10px 12px 28px}
+   height, so there is no inner scrollbar — the outer page scrolls once.
+   Slightly smaller (2026-12-27): embedded app zoomed to 92% in
+   bkashInjectFullPage so the dashboard fits his shop PC screen better
+   and the bottom is not cut off; extra bottom padding below. */
+.main.bkash-full{max-width:none;padding:10px 12px 36px}
 .main.bkash-full .topbar{margin-bottom:8px}
 .main.bkash-full .topbar h1{font-size:20px}
 .bkash-frame-wrap{background:#f2f2f7;border:0;border-radius:12px;overflow:hidden;margin:0}
 #bkashFrame{display:block;width:100%;height:calc(100dvh - 110px);min-height:560px;border:0;background:#f2f2f7;overflow:hidden}
 @media (max-width:820px){
-  .main.bkash-full{padding:8px 6px 96px}
+  .main.bkash-full{padding:8px 6px 112px}
   #bkashFrame{min-height:520px;border-radius:8px}
 }
 .subtabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
@@ -1517,10 +1520,12 @@ function bkashFrameHtml(){
    inner scroll areas open up, then grow the iframe to the full content
    height. The outer page scrolls once; no inner scrollbar. */
 var bkashFitTimer=null, bkashModalScrollY=null;
+var BKASH_ZOOM=0.92; /* slightly smaller so the bottom is not cut off */
 function bkashInjectFullPage(doc){
   if(!doc || doc.getElementById("iba5-fullpage-style")) return;
   var st=doc.createElement("style"); st.id="iba5-fullpage-style";
   st.textContent=
+    "html{zoom:"+BKASH_ZOOM+"}"+
     "html,body{min-height:0!important;height:auto!important;overflow:visible!important}"+
     "body{align-items:stretch!important}"+
     ".sidebar{overflow:visible!important;height:auto!important}"+
@@ -1534,7 +1539,7 @@ function bkashInjectFullPage(doc){
     "#toast{position:absolute!important}"+
     "@media (max-width:640px){body{flex-direction:column!important}"+
     ".sidebar{width:100%!important;border-right:0!important;border-bottom:1px solid var(--border-color)!important}}"+
-    "@media print{html,body{height:100%!important;overflow:hidden!important}"+
+    "@media print{html{zoom:1}html,body{height:100%!important;overflow:hidden!important}"+
     ".modal-overlay,#toast{display:none!important}}";
   (doc.head||doc.documentElement).appendChild(st);
 }
@@ -1543,15 +1548,21 @@ function fitBkashFrame(){
   var doc=null; try{ doc=f.contentDocument; }catch(e){}
   if(!doc || !doc.body) return;
   bkashInjectFullPage(doc);
-  try{ doc.documentElement.style.setProperty("--iba5-vh", window.innerHeight+"px"); }catch(e){}
+  /* Inside the zoomed frame, CSS px render at BKASH_ZOOM, so divide the
+     real viewport height by the zoom for the modal cap to match screen. */
+  try{ doc.documentElement.style.setProperty("--iba5-vh", (window.innerHeight/BKASH_ZOOM)+"px"); }catch(e){}
   var h=0;
   try{
     var mw=doc.querySelector(".main-wrapper"), sb=doc.querySelector(".sidebar");
+    /* scrollHeight already reflects the zoom (layout-affecting), so this
+       is the scaled content height; rendered rects are a safety net. */
     h=Math.max(doc.body.scrollHeight||0, doc.documentElement.scrollHeight||0,
-      mw?mw.scrollHeight+(mw.offsetTop||0):0, sb?sb.scrollHeight:0);
+      mw?mw.scrollHeight+(mw.offsetTop||0):0, sb?sb.scrollHeight:0,
+      doc.body.getBoundingClientRect?doc.body.getBoundingClientRect().height:0);
   }catch(e){}
   if(h>0){
-    var target=Math.ceil(h)+2;
+    /* +20px breathing room so the last buttons are never clipped. */
+    var target=Math.ceil(h)+20;
     if(Math.abs((parseInt(f.style.height,10)||0)-target)>1) f.style.height=target+"px";
   }
   bkashPlaceToast(doc);
@@ -1570,7 +1581,9 @@ function bkashPlaceToast(doc){
   try{
     var t=doc.getElementById("toast");
     if(t && t.classList.contains("show")){
-      var top=(bkashVisibleOffset()+window.innerHeight-84)+"px";
+      /* style.top is in zoomed CSS px; divide so it renders at the
+         intended outer-page position. */
+      var top=((bkashVisibleOffset()+window.innerHeight-84)/BKASH_ZOOM)+"px";
       if(t.style.top!==top) t.style.top=top;
       if(t.style.bottom!=="auto") t.style.bottom="auto";
     }
@@ -3004,7 +3017,9 @@ function softRender(){ var a=document.activeElement;
 "use strict";
 /* ---------- events ---------- */
 document.querySelectorAll("[data-part]").forEach(function(b){
-  b.addEventListener("click",function(){ currentPart=b.getAttribute("data-part"); renderAll(); try{window.scrollTo(0,0);}catch(e){} });
+  b.addEventListener("click",function(){ currentPart=b.getAttribute("data-part"); renderAll(); try{window.scrollTo(0,0);}catch(e){}
+    /* Tab switch is a natural moment to pull the other PC's entries. */
+    if(window.IBA5Sync&&window.IBA5Sync.pullNow) window.IBA5Sync.pullNow("tab"); });
 });
 document.getElementById("dateInput").addEventListener("change",function(e){ if(e.target.value){ currentDate=e.target.value; cashDraft=null; closingOpen=false; mbDraft=null; renderAll(); }});
 document.getElementById("prevDayBtn").addEventListener("click",function(){ currentDate=shiftDate(currentDate,-1); cashDraft=null; closingOpen=false; mbDraft=null; renderAll(); });
@@ -3532,23 +3547,45 @@ window.SDH={getState:function(){return state;},
   companyPos:companyPos,openingPos:openingPos,companyDayNetCash:companyDayNetCash,bakiDayNet:bakiDayNet,sendGross:sendGross,cardGross:cardGross,migrate:migrate,
   cashExpected:cashExpected,bakiBalances:bakiBalances,khataBalance:khataBalance,khataDayNet:khataDayNet,khataOutstanding:khataOutstanding,bakiOutstandingSplit:bakiOutstandingSplit,isBkashNagadCategory:isBkashNagadCategory,bakiTotals:bakiTotals,khataSerialList:khataSerialList,personCard:personCard,personRowMeta:personRowMeta,khataSheetHtml:khataSheetHtml,refreshArchived:refreshArchived,khataLiveTxns:khataLiveTxns,khataDeletedList:khataDeletedList,khataTotals:khataTotals,
   setDate:function(d){currentDate=d;renderAll();},renderAll:renderAll,
-  setPart:function(p){currentPart=p;renderAll();},bkashSnapshot:bkashSnapshot,bkashApplyData:bkashApplyData,bkashClearData:bkashClearData,bkashHasData:bkashHasData,BKASH_KEYS:BKASH_KEYS,ensureBkashFrame:ensureBkashFrame,fitBkashFrame:fitBkashFrame,weeklyBackupDue:weeklyBackupDue,weeklyNextDue:weeklyNextDue,backupKhataSheetHtml:backupKhataSheetHtml,backupSummarySheetHtml:backupSummarySheetHtml,openBackupCenter:openBackupCenter,markBackupItemDone:markBackupItemDone};
+  setPart:function(p){currentPart=p;renderAll();},toast:toast,bkashSnapshot:bkashSnapshot,bkashApplyData:bkashApplyData,bkashClearData:bkashClearData,bkashHasData:bkashHasData,BKASH_KEYS:BKASH_KEYS,ensureBkashFrame:ensureBkashFrame,fitBkashFrame:fitBkashFrame,weeklyBackupDue:weeklyBackupDue,weeklyNextDue:weeklyNextDue,backupKhataSheetHtml:backupKhataSheetHtml,backupSummarySheetHtml:backupSummarySheetHtml,openBackupCenter:openBackupCenter,markBackupItemDone:markBackupItemDone};
 </script>
 
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserLocalPersistence} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 /* IBA5 sync: Firebase Auth only for Google login identity.
    Data lives in a dedicated file in the signed-in (shop) account's own
    Google Drive (drive.file scope: app sees only files it created).
    PocketFlow's Firestore doc is never read or written here. */
 const cfg={apiKey:"AIzaSyDgb89JaTANJpmwNUtNsPKIwA6k89zx6YE",authDomain:"pocketflow-shawon.firebaseapp.com",projectId:"pocketflow-shawon",storageBucket:"pocketflow-shawon.firebasestorage.app",messagingSenderId:"585916503109",appId:"1:585916503109:web:72e33840bb41f01ab93f2c"};
 const app=initializeApp(cfg), auth=getAuth(app);
+/* Persistent login: LOCAL persistence survives browser close/restart on
+   this PC; only explicit Settings Logout signs out. */
+try{ await setPersistence(auth,browserLocalPersistence); }catch(e){}
 const FILE_NAME="iba5-shop-daily-hisab-sync.json";
 const META_KEY="shopDailyHisab.syncMeta.v1";
-let user=null, driveToken=null, driveTokenExp=0, syncing=false, pushTimer=null, statusText="Login করা নেই — হিসাব শুধু এই PC-তে আছে।";
+const HINT_KEY="shopDailyHisab.accountHint";
+const TOKEN_KEY="shopDailyHisab.driveToken.v1";
+const GIS_CLIENT_ID="585916503109-bmhei99ekpk1fsjqvkm2ei5avp8v8ub1.apps.googleusercontent.com";
+const DRIVE_SCOPE="https://www.googleapis.com/auth/drive.file";
+let user=null, driveToken=null, driveTokenExp=0, syncing=false, syncQueued=false, pushTimer=null, pollTimer=null, pendingRemote=false, reconnectWarned=false, statusText="Login করা নেই — হিসাব শুধু এই PC-তে আছে।";
 function meta(){ try{return JSON.parse(localStorage.getItem(META_KEY))||{};}catch(e){return {};} }
 function setMeta(m){ try{localStorage.setItem(META_KEY,JSON.stringify(m));}catch(e){} }
+function saveMeta(patch){ const m=Object.assign({},meta(),patch); setMeta(m); return m; }
+function accountHint(){ try{return localStorage.getItem(HINT_KEY)||(user&&user.email)||meta().email||null;}catch(e){return user?user.email:null;} }
+function rememberHint(email){ if(email) try{localStorage.setItem(HINT_KEY,email);}catch(e){} }
+function tokenValid(){ return !!driveToken && Date.now()<driveTokenExp-60000; }
+function cacheToken(){ try{sessionStorage.setItem(TOKEN_KEY,JSON.stringify({t:driveToken,exp:driveTokenExp,email:user?user.email:accountHint()}));}catch(e){} }
+function clearCachedToken(){ try{sessionStorage.removeItem(TOKEN_KEY);}catch(e){} }
+function restoreCachedToken(){
+  try{ const c=JSON.parse(sessionStorage.getItem(TOKEN_KEY)||"null");
+    if(!c||!c.t||!c.exp||Date.now()>=c.exp-60000){ clearCachedToken(); return false; }
+    const want=user?user.email:accountHint();
+    if(c.email&&want&&c.email.toLowerCase()!==String(want).toLowerCase()){ clearCachedToken(); return false; }
+    driveToken=c.t; driveTokenExp=c.exp; return true;
+  }catch(e){ return false; }
+}
 function hashStr(s){ let h1=0x811c9dc5,h2=5381; for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1^=c;h1=Math.imul(h1,0x01000193);h2=((h2<<5)+h2+c)|0;} return (h1>>>0).toString(16)+"-"+(h2>>>0).toString(16)+"-"+s.length; }
 function localHash(){ return hashStr(JSON.stringify(window.SDH.getState())+"|bkash|"+JSON.stringify(window.SDH.bkashSnapshot())); }
 function isEmptyState(st){ return !st || (Object.keys(st.days||{}).length===0 && (st.baki||[]).length===0 && (st.khata||[]).length===0 && (st.companies||[]).every(c=>!c.limit&&!c.openingBalance) && !st.cashSetup && !(window.SDH&&window.SDH.bkashHasData&&window.SDH.bkashHasData())); }
@@ -3597,27 +3634,196 @@ async function deleteCloud(){
 function stashLocal(key){
   try{ localStorage.setItem("shopDailyHisab.stash."+key, JSON.stringify({at:Date.now(),state:window.SDH.getState(),bkashNagad:window.SDH.bkashSnapshot()})); }catch(e){}
 }
+/* --- Drive token: silent renewal via GIS (prompt:'none', same account
+   hint), so once logged in on a PC he is not asked again until Logout.
+   Only if Google session/consent is gone does Settings ask one click. --- */
+let gisClient=null, gisWaiters=[], gisMode=null;
+function ensureGisClient(){
+  if(gisClient) return true;
+  if(!(window.google&&google.accounts&&google.accounts.oauth2)) return false;
+  gisClient=google.accounts.oauth2.initTokenClient({client_id:GIS_CLIENT_ID,scope:DRIVE_SCOPE,prompt:"",
+    login_hint:accountHint()||undefined,
+    callback:(resp)=>{
+      const waiters=gisWaiters.splice(0); gisMode=null;
+      if(resp&&resp.access_token&&(!resp.scope||resp.scope.indexOf("drive.file")>=0)){
+        driveToken=resp.access_token;
+        driveTokenExp=Date.now()+((Number(resp.expires_in)||3600)*1000);
+        reconnectWarned=false; cacheToken();
+        waiters.forEach(w=>w(true));
+      } else { waiters.forEach(w=>w(false)); }
+    },
+    error_callback:()=>{ const waiters=gisWaiters.splice(0); gisMode=null; waiters.forEach(w=>w(false)); }});
+  return true;
+}
+function requestDriveToken(mode){
+  return new Promise((resolve)=>{
+    let waited=0, done=false;
+    const finish=(ok)=>{ if(!done){ done=true; resolve(ok); } };
+    const attempt=()=>{
+      if(tokenValid()) return finish(true);
+      if(ensureGisClient()){
+        gisWaiters.push(finish); gisMode=mode;
+        try{
+          gisClient.requestAccessToken(mode==="silent"
+            ? {prompt:"none",login_hint:accountHint()||undefined}
+            : {prompt:"",login_hint:accountHint()||undefined});
+        }catch(e){ gisWaiters=gisWaiters.filter(w=>w!==finish); finish(false); }
+        setTimeout(()=>finish(tokenValid()),15000);
+      } else if(waited<12000){ waited+=400; setTimeout(attempt,400); }
+      else finish(false);
+    };
+    attempt();
+  });
+}
+async function verifyTokenAccount(){
+  /* GIS token must belong to the signed-in shop mail, never another. */
+  if(!user||!driveToken) return false;
+  try{
+    const r=await driveFetch("/drive/v3/about?fields=user(emailAddress)");
+    const j=await r.json(), em=j&&j.user&&j.user.emailAddress;
+    if(em&&user.email&&em.toLowerCase()!==user.email.toLowerCase()){
+      driveToken=null; driveTokenExp=0; clearCachedToken(); return false;
+    }
+    return true;
+  }catch(e){ return false; }
+}
+function reconnectStatus(){
+  if(reconnectWarned) return; reconnectWarned=true;
+  setStatus("Login আছে ("+(user?user.email:"")+") — Google session/অনুমতি শেষ, Settings থেকে একবার \"এখন sync করুন\" চাপুন, একই mail-এই connect হবে। হিসাব PC-তে সেভ আছে, হারায়নি।");
+}
 async function ensureToken(interactive){
-  if(driveToken && Date.now()<driveTokenExp-60000) return true;
-  if(!interactive){ setStatus("Login আছে ("+(user?user.email:"")+"), কিন্তু sync-এর অনুমতি শেষ — Settings থেকে আবার login/sync করুন। হিসাব PC-তে সেভ আছে।"); return false; }
-  return login(true);
+  if(tokenValid()||restoreCachedToken()) return true;
+  if(!user) return false;
+  /* silent first: no login/password shown while Google session lives */
+  if(await requestDriveToken("silent") && await verifyTokenAccount()) return true;
+  driveToken=null; driveTokenExp=0; clearCachedToken();
+  if(interactive){
+    /* one click in Settings: same-account reconnect, no chooser/password
+       while consent remains; first-ever login goes through Firebase. */
+    if(accountHint() && await requestDriveToken("gesture") && await verifyTokenAccount()) return true;
+    driveToken=null; driveTokenExp=0; clearCachedToken();
+    return login(true);
+  }
+  reconnectStatus();
+  return false;
+}
+function syncedStatus(extra){
+  const t=new Date().toLocaleTimeString();
+  setStatus("☁️ Synced ✓ "+(user?user.email:"")+" · last check "+t+(extra?" · "+extra:""));
+}
+function isEditing(){
+  try{
+    const a=document.activeElement;
+    if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName||"")) return true;
+    const f=document.getElementById("bkashFrame");
+    const fa=f&&f.contentDocument&&f.contentDocument.activeElement;
+    if(fa&&/^(INPUT|TEXTAREA|SELECT)$/.test(fa.tagName||"")) return true;
+  }catch(e){}
+  return false;
+}
+function applyRemote(cloud,opts){
+  opts=opts||{};
+  const cs=cloud.payload.state;
+  const ch=cloud.payload.hash||hashStr(JSON.stringify(cs));
+  const local=window.SDH.getState();
+  if(opts.stash && !isEmptyState(local)) stashLocal(opts.stashKey||"conflict");
+  window.SDH.setState(cs);
+  if(cloud.payload.bkashNagad) window.SDH.bkashApplyData(cloud.payload.bkashNagad);
+  saveMeta({uid:user.uid,email:user.email,baseHash:ch,baseUpdatedAt:cloud.payload.updatedAt||null,
+    lastSyncAt:Date.now(),lastCheckAt:Date.now(),dirtySignedOut:false});
+  pendingRemote=false;
+  if(opts.toast) try{window.SDH.toast(opts.toast);}catch(e){}
+  syncedStatus(opts.note||"অন্য PC থেকে নতুন হিসাব এলো");
+}
+async function withSync(fn){
+  if(syncing){ syncQueued=true; return; }
+  syncing=true;
+  try{ await fn(); }
+  finally{
+    syncing=false;
+    if(syncQueued){ syncQueued=false; setTimeout(()=>pullNow("queue"),300); }
+  }
+}
+async function pushInner(){
+  if(!(await ensureToken(false))) return;
+  const m=meta(), lh=localHash();
+  /* Stale-push guard: never overwrite newer remote with an old base. */
+  const cloud=await readCloud();
+  if(cloud&&cloud.payload&&cloud.payload.state){
+    const ch=cloud.payload.hash||hashStr(JSON.stringify(cloud.payload.state));
+    if(ch!==lh && m.baseHash && ch!==m.baseHash){
+      /* remote moved since our base: cloud is main, local kept in stash */
+      applyRemote(cloud,{stash:lh!==m.baseHash,stashKey:"conflict",
+        toast:"অন্য PC থেকে নতুন হিসাব এসেছে — এই PC-র আলাদা হিসাব stash-এ রাখা আছে",
+        note:"অন্য PC-র নতুন হিসাব main হলো"});
+      return;
+    }
+    if(ch===lh){ saveMeta({uid:user.uid,email:user.email,baseHash:ch,lastSyncAt:Date.now(),lastCheckAt:Date.now(),dirtySignedOut:false}); syncedStatus(); return; }
+  }
+  const st=window.SDH.getState(), h=localHash(), now=Date.now();
+  await writeCloud({app:"IBA5",v:3,updatedAt:now,hash:h,baseHash:m.baseHash||null,state:st,bkashNagad:window.SDH.bkashSnapshot()});
+  saveMeta({uid:user.uid,email:user.email,baseHash:h,baseUpdatedAt:now,lastSyncAt:now,lastCheckAt:now,dirtySignedOut:false});
+  syncedStatus();
 }
 async function pushNow(){
-  if(!user||syncing) return;
+  if(!user) return;
+  await withSync(async()=>{
+    try{ await pushInner(); }
+    catch(e){ setStatus("Sync হয়নি ("+e.message+") — হিসাব PC-তে সেভ আছে, পরে আবার sync হবে।"); }
+  });
+}
+async function pullInner(reason){
+  if(!user) return;
+  const m=meta();
+  if(m.uid&&m.uid!==user.uid) return; /* login reconcile owns mismatch */
   if(!(await ensureToken(false))) return;
-  syncing=true;
-  try{
-    const st=window.SDH.getState(), h=localHash();
-    await writeCloud({app:"IBA5",v:2,updatedAt:Date.now(),hash:h,state:st,bkashNagad:window.SDH.bkashSnapshot()});
-    setMeta({uid:user.uid,email:user.email,baseHash:h,lastSyncAt:Date.now(),dirtySignedOut:false});
-    setStatus("☁️ Synced ✓ "+user.email+" · "+new Date().toLocaleTimeString());
-  }catch(e){ setStatus("Sync হয়নি ("+e.message+") — হিসাব PC-তে সেভ আছে, পরে আবার sync করুন।"); }
-  finally{ syncing=false; }
+  const cloud=await readCloud();
+  saveMeta({lastCheckAt:Date.now()});
+  if(!cloud||!cloud.payload||!cloud.payload.state){
+    setStatus("Login আছে ("+user.email+") — Drive-এ IBA5 sync file পাওয়া যায়নি, entry দিলে তৈরি হবে।");
+    return;
+  }
+  const ch=cloud.payload.hash||hashStr(JSON.stringify(cloud.payload.state));
+  const lh=localHash(), base=m.baseHash||null;
+  if(ch===lh){
+    saveMeta({uid:user.uid,email:user.email,baseHash:ch,baseUpdatedAt:cloud.payload.updatedAt||null,lastSyncAt:Date.now(),dirtySignedOut:false});
+    syncedStatus(); return;
+  }
+  if(base&&ch===base){
+    /* remote unchanged; push local changes if any */
+    if(lh!==base) await pushInner(); else syncedStatus();
+    return;
+  }
+  /* remote is newer than our base */
+  if(isEditing()){
+    pendingRemote=true;
+    setStatus("☁️ অন্য PC থেকে নতুন হিসাব এসেছে — লেখা শেষ হলে নিজে নিজে এসে যাবে।");
+    return;
+  }
+  const localDirty=base?lh!==base:!isEmptyState(window.SDH.getState());
+  applyRemote(cloud,{stash:localDirty,stashKey:"conflict",
+    toast:localDirty?"অন্য PC থেকে নতুন হিসাব এসেছে — এই PC-র আলাদা হিসাব stash-এ রাখা আছে":"অন্য PC থেকে নতুন হিসাব এলো ✓",
+    note:"অন্য PC থেকে নতুন হিসাব এলো"});
+}
+async function pullNow(reason){
+  if(!user) return;
+  if(reason==="poll"&&document.hidden) return;
+  await withSync(async()=>{
+    try{ await pullInner(reason); }
+    catch(e){ setStatus("Sync check হয়নি ("+e.message+") — হিসাব PC-তে সেভ আছে।"); }
+  });
+}
+function startPolling(){
+  if(pollTimer) return;
+  pollTimer=setInterval(()=>pullNow("poll"),25000);
+}
+function stopPolling(){
+  if(pollTimer){ clearInterval(pollTimer); pollTimer=null; }
 }
 async function reconcile(){
   if(!user) return;
-  if(!(await ensureToken(false))) return;
-  syncing=true;
+  if(!(await ensureToken(false))){ startPolling(); return; }
+  await withSync(async()=>{
   try{
     setStatus("Login: "+user.email+" — sync check হচ্ছে…");
     const cloud=await readCloud();
@@ -3628,36 +3834,44 @@ async function reconcile(){
           stashLocal(m.uid); setStatus("Login: "+user.email+" — PC-র হিসাব upload করা হয়নি, আলাদা রাখা আছে।"); return;
         }
       }
-      syncing=false; await pushNow(); return;
+      await pushInner(); return;
     }
     const cs=cloud.payload.state, ch=cloud.payload.hash||hashStr(JSON.stringify(cs));
-    if(ch===lh){ setMeta({uid:user.uid,email:user.email,baseHash:ch,lastSyncAt:Date.now(),dirtySignedOut:false});
-      setStatus("☁️ Synced ✓ "+user.email); return; }
+    if(ch===lh){ saveMeta({uid:user.uid,email:user.email,baseHash:ch,baseUpdatedAt:cloud.payload.updatedAt||null,lastSyncAt:Date.now(),lastCheckAt:Date.now(),dirtySignedOut:false});
+      syncedStatus(); return; }
     const ownerMismatch = m.uid && m.uid!==user.uid;
     const signedOutDirty = !!m.dirtySignedOut;
     if(ownerMismatch || signedOutDirty || !m.baseHash || lh===m.baseHash){
       /* cloud is main; never silently merge local/other-account data in */
-      if(!isEmptyState(local)) stashLocal(ownerMismatch?m.uid:"signedout");
-      window.SDH.setState(cs);
-      if(cloud.payload.bkashNagad) window.SDH.bkashApplyData(cloud.payload.bkashNagad);
-      setMeta({uid:user.uid,email:user.email,baseHash:ch,lastSyncAt:Date.now(),dirtySignedOut:false});
-      setStatus("☁️ Google থেকে হিসাব ফেরত আনা হলো ✓ "+user.email+(isEmptyState(local)?"":" (PC-র আলাদা হিসাব stash-এ রাখা আছে)"));
+      applyRemote(cloud,{stash:true,stashKey:ownerMismatch?m.uid:"signedout",
+        note:"Google থেকে হিসাব ফেরত আনা হলো"+(isEmptyState(local)?"":" (PC-র আলাদা হিসাব stash-এ আছে)")});
       return;
     }
-    /* same account, local changed since base: push local up */
-    syncing=false; await pushNow();
+    if(ch!==m.baseHash){
+      /* both PCs changed since base: cloud main, local in stash */
+      applyRemote(cloud,{stash:true,stashKey:"conflict",
+        toast:"অন্য PC থেকে নতুন হিসাব এসেছে — এই PC-র আলাদা হিসাব stash-এ রাখা আছে",
+        note:"অন্য PC-র নতুন হিসাব main হলো"});
+      return;
+    }
+    /* same account, only local changed since base: push local up */
+    await pushInner();
   }catch(e){ setStatus("Sync check হয়নি ("+e.message+") — হিসাব PC-তে সেভ আছে।"); }
-  finally{ syncing=false; }
+  });
+  startPolling();
 }
 async function login(silentReauth){
   const provider=new GoogleAuthProvider();
-  provider.addScope("https://www.googleapis.com/auth/drive.file");
-  provider.setCustomParameters({prompt:"select_account"});
+  provider.addScope(DRIVE_SCOPE);
+  /* First login: account chooser. Reconnect: same remembered mail only. */
+  const hint=accountHint();
+  provider.setCustomParameters(hint?{login_hint:hint}:{prompt:"select_account"});
   try{
     const cred=await signInWithPopup(auth,provider);
     const oc=GoogleAuthProvider.credentialFromResult(cred);
-    if(oc&&oc.accessToken){ driveToken=oc.accessToken; driveTokenExp=Date.now()+3600*1000; }
-    user=cred.user; renderStatus();
+    user=cred.user; rememberHint(user.email); reconnectWarned=false;
+    if(oc&&oc.accessToken){ driveToken=oc.accessToken; driveTokenExp=Date.now()+3600*1000; cacheToken(); }
+    renderStatus();
     await reconcile();
     return true;
   }catch(e){
@@ -3670,8 +3884,14 @@ document.getElementById("syncNowBtn").addEventListener("click",async()=>{
   if(await ensureToken(true)) await reconcile();
 });
 document.getElementById("googleLogoutBtn").addEventListener("click",async()=>{
+  /* Explicit logout only: clears Firebase session, Drive token and the
+     remembered account hint, stops polling. Cloud hisab stays in Drive;
+     local hisab stays on this PC (existing rule). */
+  stopPolling();
   try{ await signOut(auth); }catch(e){}
-  user=null; driveToken=null; driveTokenExp=0;
+  user=null; driveToken=null; driveTokenExp=0; pendingRemote=false; reconnectWarned=false;
+  clearCachedToken();
+  try{localStorage.removeItem(HINT_KEY);}catch(e){}
   setStatus("Logout হয়েছে — হিসাব এই PC-তে আছে, Google-এ sync হবে না login না করা পর্যন্ত।");
 });
 /* reset */
@@ -3703,25 +3923,41 @@ resetBtn.addEventListener("click",async()=>{
   }catch(e){ alert("Reset হয়নি ("+e.message+") — হিসাব আগের মতোই আছে।"); resetBtn.disabled=false; }
 });
 onAuthStateChanged(auth,(u)=>{
-  if(u && !user){ user=u;
-    if(!driveToken) setStatus("Login আছে: "+u.email+" — sync করতে Settings থেকে \"এখন sync করুন\" চাপুন (Google অনুমতি লাগবে)।");
-    renderStatus();
+  if(u && !user){
+    /* Persisted session restored on load: no login click needed.
+       Restore cached token or renew silently, then reconcile + poll. */
+    user=u; rememberHint(u.email); renderStatus();
+    setStatus("Login আছে: "+u.email+" — sync check হচ্ছে…");
+    (async()=>{ restoreCachedToken(); await reconcile(); })();
   }
-  if(!u && user){ user=null; renderStatus(); }
+  if(!u && user){ user=null; stopPolling(); renderStatus(); }
 });
+/* Live pull triggers: every 25s while signed in (startPolling), plus
+   window focus, tab visible again, back online, and IBA5 tab switch
+   (main script calls IBA5Sync.pullNow). Other PC's entry then appears
+   within about half a minute, sooner on focus — no reload needed. */
+window.addEventListener("focus",()=>pullNow("focus"));
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) pullNow("visible"); });
+window.addEventListener("online",()=>pullNow("online"));
+document.addEventListener("focusout",()=>{ if(pendingRemote) setTimeout(()=>pullNow("edit-done"),400); });
 window.addEventListener("storage",function(e){
   if(e.key && window.SDH.BKASH_KEYS.indexOf(e.key)>=0 && window.IBA5Sync) window.IBA5Sync.onLocalSave();
 });
 window.IBA5Sync={
   renderStatus,
+  pullNow,
   onLocalSave(){
-    if(user && driveToken && Date.now()<driveTokenExp-60000){
+    if(user){
+      /* push soon; pushInner first checks remote so a stale PC cannot
+         overwrite the other PC's newer hisab. Token renews silently. */
       clearTimeout(pushTimer); pushTimer=setTimeout(pushNow,1200);
-    } else if(!user){
+    } else {
       const m=meta(); if(!m.dirtySignedOut){ m.dirtySignedOut=true; setMeta(m); }
     }
   },
-  _test:{hashStr,isEmptyState}
+  _test:{hashStr,isEmptyState,pullNow,pushNow,ensureToken,
+    _setUser:(u)=>{user=u;},_setToken:(t,exp)=>{driveToken=t;driveTokenExp=exp;},
+    _state:()=>({user:!!user,tokenValid:tokenValid(),polling:!!pollTimer,pendingRemote})}
 };
 renderStatus();
 </script>
@@ -3935,6 +4171,12 @@ var D={
 "Cancel = upload করবেন না, হিসাব শুধু PC-তে থাকবে।":"Cancel = do not upload; accounts stay only on this PC.",
 "PC-র হিসাব upload করা হয়নি, আলাদা রাখা আছে।":"PC accounts were not uploaded; kept separate.",
 "Google থেকে হিসাব ফেরত আনা হলো":"Accounts restored from Google","PC-র আলাদা হিসাব stash-এ রাখা আছে":"PC's separate accounts are kept in stash",
+"অন্য PC থেকে নতুন হিসাব এলো":"New accounts arrived from the other PC","অন্য PC থেকে নতুন হিসাব এসেছে":"New accounts have arrived from the other PC",
+"এই PC-র আলাদা হিসাব stash-এ রাখা আছে":"this PC's separate accounts are kept in stash",
+"লেখা শেষ হলে নিজে নিজে এসে যাবে":"it will arrive automatically when you finish typing",
+"Google session/অনুমতি শেষ":"Google session/permission ended","একই mail-এই connect হবে":"it will connect with the same mail",
+"হিসাব PC-তে সেভ আছে, হারায়নি":"Accounts are saved on this PC, not lost",
+"Drive-এ IBA5 sync file পাওয়া যায়নি, entry দিলে তৈরি হবে":"No IBA5 sync file found in Drive; it will be created when you make an entry",
 "Sync check হয়নি":"Sync check failed","হিসাব PC-তে সেভ আছে।":"Accounts are saved on this PC.",
 "Login হয়নি":"Login failed","হিসাব PC-তেই আছে, আবার চেষ্টা করুন।":"Accounts are on this PC; try again.",
 "Logout হয়েছে — হিসাব এই PC-তে আছে, Google-এ sync হবে না login না করা পর্যন্ত।":"Logged out — accounts are on this PC and will not sync to Google until login.",
