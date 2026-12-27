@@ -60,7 +60,7 @@ th:first-child,td:first-child{text-align:left}
 th{font-size:13px;color:var(--muted);font-weight:700;background:#fafcfa}
 tr:last-child td{border-bottom:0}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
-.muted{color:var(--muted)} .small{font-size:13px}
+.muted{color:var(--muted)} .small{font-size:13px} .txn-time{font-size:12px;white-space:nowrap}
 .pos{color:var(--green2);font-weight:700}.neg{color:var(--red);font-weight:700}.warn{color:var(--amber);font-weight:700}
 .chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12.5px;font-weight:700;background:var(--soft);color:var(--green)}
 .chip.amber{background:var(--amberbg);color:var(--amber)} .chip.red{background:var(--redbg);color:var(--red)} .chip.blue{background:#e8f0fe;color:var(--blue)}
@@ -504,6 +504,12 @@ var PART_TITLES = {cash:"১ · ক্যাশ হিসাব", company:"২ �
 
 function uid(){ return "id" + Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
 function todayStr(){ var d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function nowTimeStr(){ var d=new Date(); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
+/* Entry time (HH:MM, device local) recorded automatically at save.
+   Old entries have no time field: show date only, never a fake 00:00. */
+function txnTime(t){ return (t && /^([01]\d|2[0-3]):[0-5]\d$/.test(t.time||"")) ? t.time : ""; }
+function txnDateTimeHtml(t){ var tm=txnTime(t); return esc(t.date)+(tm?' · <span class="muted txn-time">'+tm+'</span>':""); }
+function txnDateTimeText(t){ var tm=txnTime(t); return t.date+(tm?" · "+tm:""); }
 function shiftDate(s,days){ var p=s.split("-"); var d=new Date(+p[0],+p[1]-1,+p[2]+days);
   return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
 function n(v){ if(typeof v==="string"){ v=v.replace(/[০-৯]/g,function(d){return "০১২৩৪৫৬৭৮৯".indexOf(d);}).replace(/\s+/g,"");
@@ -1370,7 +1376,7 @@ function renderKhataForm(){
     var dt=dp?(dp.txns||[]).filter(function(t){return t.id===khataForm.txnId;})[0]:null;
     if(!dp||!dt){ wrap.innerHTML=""; return; }
     wrap.innerHTML=khataModalHtml('🗑️ Entry delete — '+esc(dp.name),
-      '<p style="margin-bottom:10px">'+dt.date+' · '+(KHATA_TXN_LABEL[dt.type]||dt.type)+' · <b class="num">'+fmt(n(dt.amount))+'</b>'+
+      '<p style="margin-bottom:10px">'+txnDateTimeHtml(dt)+' · '+(KHATA_TXN_LABEL[dt.type]||dt.type)+' · <b class="num">'+fmt(n(dt.amount))+'</b>'+
       (dt.note?' · <span class="muted">'+esc(dt.note)+'</span>':"")+'</p>'+
       '<div><label>Delete-এর কারণ (লাগবেই)</label><input type="text" id="khDeleteReason" placeholder="যেমন: ভুল entry" autocomplete="off"></div>',
       "delete","Deleted-এ পাঠান",isLocked(dt.date),
@@ -1424,7 +1430,7 @@ function bindKhataForm(){
       }
       var k={id:uid(),kind:khataKind,name:name,category:category,
         createdDate:date,archived:false,archivedDate:null,pinned:false,pinnedAt:null,
-        txns:[{id:uid(),date:date,type:khataKind==="joma"?"deposit":"given",amount:amount,note:noteEl?noteEl.value.trim():""}]};
+        txns:[{id:uid(),date:date,time:nowTimeStr(),type:khataKind==="joma"?"deposit":"given",amount:amount,note:noteEl?noteEl.value.trim():""}]};
       state.khata.push(k); khataForm=null; khataView="current";
       save(); renderAll(); toast(khataKind==="joma"?"জমা যোগ হলো":"বাকি যোগ হলো");
     } else if(mode==="txn"){
@@ -1438,7 +1444,7 @@ function bindKhataForm(){
       if((type==="sent"||type==="cashback"||type==="repaid") && tamount>bal+0.005){
         if(!confirm("এখন আছে "+fmt(bal)+", তার চেয়ে বেশি "+fmt(tamount)+" বসাচ্ছেন। নিশ্চিত?")) return;
       }
-      kk.txns.push({id:uid(),date:tdate,type:type,amount:tamount,
+      kk.txns.push({id:uid(),date:tdate,time:nowTimeStr(),type:type,amount:tamount,
         note:document.getElementById("khTxnNote").value.trim()});
       kk.txns.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;});
       refreshArchived(kk); khataForm=null;
@@ -1485,7 +1491,7 @@ function personCard(k,serial){
   var hist=shownTxns.map(function(t){
     var i=khataLiveTxns(k).indexOf(t);
     var sign=(t.type==="deposit"||t.type==="given")?"+":"−";
-    return '<div class="rowline"><span>'+(i+1)+'. '+t.date+' · '+(KHATA_TXN_LABEL[t.type]||t.type)+
+    return '<div class="rowline"><span>'+(i+1)+'. '+txnDateTimeHtml(t)+' · '+(KHATA_TXN_LABEL[t.type]||t.type)+
       (t.note?' · <span class="muted">'+esc(t.note)+'</span>':"")+
       '</span><span class="num">'+sign+fmt(n(t.amount))+
       ' <button class="btn small" data-khedit="'+k.id+'|'+t.id+'" title="Edit">✏️</button>'+
@@ -1525,7 +1531,7 @@ function deletedPersonCard(g,serial){
   var k=g.k;
   var rows=g.txns.map(function(t){
     var sign=(t.type==="deposit"||t.type==="given")?"+":"−";
-    return '<div class="rowline"><span>'+t.date+' · '+(KHATA_TXN_LABEL[t.type]||t.type)+
+    return '<div class="rowline"><span>'+txnDateTimeHtml(t)+' · '+(KHATA_TXN_LABEL[t.type]||t.type)+
       (t.note?' · <span class="muted">'+esc(t.note)+'</span>':"")+
       '<br><span class="muted small">Deleted: '+esc(t.deletedDate||String(t.deletedAt||"").slice(0,10))+'</span>'+
       ' · <span class="deleted-reason">কারণ: '+esc(t.deleteReason||"—")+'</span></span>'+
@@ -1617,7 +1623,7 @@ function khataSheetHtml(kind){
       groups.map(function(g,i){
         var hist=g.txns.map(function(t){
           var sign=(t.type==="deposit"||t.type==="given")?"+":"−";
-          return t.date+" · "+(KHATA_TXN_LABEL[t.type]||t.type)+" · "+sign+fmt(n(t.amount))+
+          return txnDateTimeText(t)+" · "+(KHATA_TXN_LABEL[t.type]||t.type)+" · "+sign+fmt(n(t.amount))+
             (t.note?" · "+esc(t.note):""); }).join("<br>");
         var ddates=g.txns.map(function(t){ return esc(t.deletedDate||String(t.deletedAt||"").slice(0,10)); }).join("<br>");
         var reasons=g.txns.map(function(t){ return esc(t.deleteReason||"—"); }).join("<br>");
@@ -1653,7 +1659,7 @@ function khataSheetHtml(kind){
     list.map(function(k){
       var hist=khataFilteredTxns(k).map(function(t){
         var sign=(t.type==="deposit"||t.type==="given")?"+":"−";
-        return t.date+" · "+(KHATA_TXN_LABEL[t.type]||t.type)+" · "+sign+fmt(n(t.amount))+
+        return txnDateTimeText(t)+" · "+(KHATA_TXN_LABEL[t.type]||t.type)+" · "+sign+fmt(n(t.amount))+
           (t.note?" · "+esc(t.note):""); }).join("<br>");
       return '<tr><td>'+(all.indexOf(k)+1)+'</td><td>'+(kind==="joma"&&!k.archived&&k.pinned?"📌 ":"")+esc(k.name)+
         (k.archived?" (Archive)":"")+'</td>'+(kind==="baki"?"<td>"+esc(k.category||"")+"</td>":"")+
@@ -2170,7 +2176,7 @@ function backupKhataSheetHtml(kind){
     list.map(function(k,i){
       var hist=khataLiveTxns(k).map(function(t){
         var sign=(t.type==="deposit"||t.type==="given")?"+":"−";
-        return t.date+" · "+(KHATA_TXN_LABEL[t.type]||t.type)+" · "+sign+fmt(n(t.amount))+
+        return txnDateTimeText(t)+" · "+(KHATA_TXN_LABEL[t.type]||t.type)+" · "+sign+fmt(n(t.amount))+
           (t.note?" · "+esc(t.note):""); }).join("<br>");
       return '<tr><td>'+(i+1)+'</td><td>'+(kind==="joma"&&k.pinned?"📌 ":"")+esc(k.name)+'</td>'+
         (kind==="baki"?"<td>"+esc(k.category||"")+"</td>":"")+
