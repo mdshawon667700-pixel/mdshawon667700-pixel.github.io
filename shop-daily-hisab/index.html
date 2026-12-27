@@ -133,6 +133,8 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
   padding:14px;border:0;background:#fff;cursor:pointer;color:var(--ink)}
 .person .pheadbtn:hover{background:var(--soft)}
 .person .pname{font-size:18px;font-weight:800;min-width:0;overflow-wrap:anywhere}
+.person .pnamewrap{display:flex;flex-direction:column;gap:1px;min-width:0}
+.person .pmeta{font-size:12.5px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .person .ptotal{font-size:22px;font-weight:800;white-space:nowrap}
 .person .chev{color:var(--muted);font-weight:800;flex:0 0 auto}
 .person .pbody{padding:0 14px 14px;border-top:1px dashed var(--line)}
@@ -2480,6 +2482,21 @@ function bindKhataForm(){
     }
   });
 }
+function personRowMeta(k){
+  /* Collapsed-row small line: category (baki only) + latest live entry
+     date/time, so Shawon can tell which category and when, without expanding.
+     Old entries without recorded time show date only. */
+  var live=khataLiveTxns(k); if(!live.length) return "";
+  var latest=live[0];
+  live.forEach(function(t){
+    var a=(t.date||"")+" "+(txnTime(t)||""), b=(latest.date||"")+" "+(txnTime(latest)||"");
+    if(a>=b) latest=t;
+  });
+  var parts=[];
+  if(k.kind==="baki" && k.category) parts.push(k.category);
+  if(latest.date) parts.push(txnDateTimeText(latest));
+  return parts.join(" · ");
+}
 function personCard(k,serial){
   var bal=khataBalance(k), locked=isLocked(currentDate);
   var shownTxns=khataFilteredTxns(k);
@@ -2509,7 +2526,8 @@ function personCard(k,serial){
     ? '<button type="button" class="btn small pinbtn'+(isPinned?" on":"")+'" data-khpin="'+k.id+'" aria-pressed="'+isPinned+'" title="'+(isPinned?"Pin খুলুন":"উপরে pin করুন")+'">📌 '+(isPinned?"Unpin":"Pin")+'</button>'
     : "";
   var head='<div class="pheadrow"><button type="button" class="pheadbtn" data-khtoggle="'+k.id+'" aria-expanded="'+expanded+'" title="Click করলে history খুলবে/বন্ধ হবে">'+
-    '<span class="pname">'+serial+'. '+(isPinned?"📌 ":"")+esc(k.name)+'</span>'+
+    '<span class="pnamewrap"><span class="pname">'+serial+'. '+(isPinned?"📌 ":"")+esc(k.name)+'</span>'+
+    (personRowMeta(k)?'<span class="pmeta">'+esc(personRowMeta(k))+'</span>':"")+'</span>'+
     '<span class="ptotal num '+(bal<0?"neg":"")+'">'+fmt(bal)+' <span class="chev">'+(expanded?"▾":"▸")+'</span></span></button>'+pinBtn+'</div>';
   if(!expanded) return '<div class="person'+(isPinned?" pinned":"")+'">'+head+'</div>';
   return '<div class="person'+(isPinned?" pinned":"")+'">'+head+'<div class="pbody">'+
@@ -3362,7 +3380,7 @@ window.SDH={getState:function(){return state;},
   setState:function(s){state=s; try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){} renderAll();},
   freshState:freshState, hashPin:hashPin, downloadBackup:downloadBackup,
   companyPos:companyPos,openingPos:openingPos,companyDayNetCash:companyDayNetCash,bakiDayNet:bakiDayNet,sendGross:sendGross,cardGross:cardGross,migrate:migrate,
-  cashExpected:cashExpected,bakiBalances:bakiBalances,khataBalance:khataBalance,khataDayNet:khataDayNet,khataOutstanding:khataOutstanding,bakiOutstandingSplit:bakiOutstandingSplit,isBkashNagadCategory:isBkashNagadCategory,bakiTotals:bakiTotals,khataSerialList:khataSerialList,khataSheetHtml:khataSheetHtml,refreshArchived:refreshArchived,khataLiveTxns:khataLiveTxns,khataDeletedList:khataDeletedList,khataTotals:khataTotals,
+  cashExpected:cashExpected,bakiBalances:bakiBalances,khataBalance:khataBalance,khataDayNet:khataDayNet,khataOutstanding:khataOutstanding,bakiOutstandingSplit:bakiOutstandingSplit,isBkashNagadCategory:isBkashNagadCategory,bakiTotals:bakiTotals,khataSerialList:khataSerialList,personCard:personCard,personRowMeta:personRowMeta,khataSheetHtml:khataSheetHtml,refreshArchived:refreshArchived,khataLiveTxns:khataLiveTxns,khataDeletedList:khataDeletedList,khataTotals:khataTotals,
   setDate:function(d){currentDate=d;renderAll();},renderAll:renderAll,
   setPart:function(p){currentPart=p;renderAll();},bkashSnapshot:bkashSnapshot,bkashApplyData:bkashApplyData,bkashClearData:bkashClearData,bkashHasData:bkashHasData,BKASH_KEYS:BKASH_KEYS,ensureBkashFrame:ensureBkashFrame,weeklyBackupDue:weeklyBackupDue,weeklyNextDue:weeklyNextDue,backupKhataSheetHtml:backupKhataSheetHtml,backupSummarySheetHtml:backupSummarySheetHtml,openBackupCenter:openBackupCenter,markBackupItemDone:markBackupItemDone};
 </script>
