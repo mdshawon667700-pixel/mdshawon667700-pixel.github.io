@@ -133,8 +133,8 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
   padding:14px;border:0;background:#fff;cursor:pointer;color:var(--ink)}
 .person .pheadbtn:hover{background:var(--soft)}
 .person .pname{font-size:18px;font-weight:800;min-width:0;overflow-wrap:anywhere}
-.person .pnamewrap{display:flex;flex-direction:column;gap:1px;min-width:0}
-.person .pmeta{font-size:12.5px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.person .pmeta{flex:1 1 auto;min-width:0;text-align:center;padding:0 10px;font-size:12.5px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:520px){.person .pmeta{font-size:11px;padding:0 6px;text-align:left}}
 .person .ptotal{font-size:22px;font-weight:800;white-space:nowrap}
 .person .chev{color:var(--muted);font-weight:800;flex:0 0 auto}
 .person .pbody{padding:0 14px 14px;border-top:1px dashed var(--line)}
@@ -2526,8 +2526,8 @@ function personCard(k,serial){
     ? '<button type="button" class="btn small pinbtn'+(isPinned?" on":"")+'" data-khpin="'+k.id+'" aria-pressed="'+isPinned+'" title="'+(isPinned?"Pin খুলুন":"উপরে pin করুন")+'">📌 '+(isPinned?"Unpin":"Pin")+'</button>'
     : "";
   var head='<div class="pheadrow"><button type="button" class="pheadbtn" data-khtoggle="'+k.id+'" aria-expanded="'+expanded+'" title="Click করলে history খুলবে/বন্ধ হবে">'+
-    '<span class="pnamewrap"><span class="pname">'+serial+'. '+(isPinned?"📌 ":"")+esc(k.name)+'</span>'+
-    (personRowMeta(k)?'<span class="pmeta">'+esc(personRowMeta(k))+'</span>':"")+'</span>'+
+    '<span class="pname">'+serial+'. '+(isPinned?"📌 ":"")+esc(k.name)+'</span>'+
+    (personRowMeta(k)?'<span class="pmeta">'+esc(personRowMeta(k))+'</span>':"")+
     '<span class="ptotal num '+(bal<0?"neg":"")+'">'+fmt(bal)+' <span class="chev">'+(expanded?"▾":"▸")+'</span></span></button>'+pinBtn+'</div>';
   if(!expanded) return '<div class="person'+(isPinned?" pinned":"")+'">'+head+'</div>';
   return '<div class="person'+(isPinned?" pinned":"")+'">'+head+'<div class="pbody">'+
