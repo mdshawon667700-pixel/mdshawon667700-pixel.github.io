@@ -172,6 +172,8 @@ input:disabled,select:disabled,button:disabled{opacity:.55}
 .person .pmeta.nocat{grid-template-columns:minmax(0,1fr)}
 .person .pcat{justify-self:start;max-width:158px;text-align:center;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
 .person .pdate{white-space:nowrap;font-variant-numeric:tabular-nums}
+.person .pdatewrap{display:flex;flex-direction:column;gap:2px;min-width:0}
+.person .poperator{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px;font-size:12px}
 .person .ptotal{font-size:22px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
 .person .prow .ptotal{text-align:right}
 @media (max-width:760px){
@@ -2598,6 +2600,10 @@ function khataMatches(k,q){
   q=q.trim().toLowerCase(); if(!q) return true;
   if((k.name||"").toLowerCase().indexOf(q)>=0) return true;
   if((k.category||"").toLowerCase().indexOf(q)>=0) return true;
+  if(khataLiveTxns(k).some(function(t){
+    if(String(t.operator||"").toLowerCase().indexOf(q)>=0) return true;
+    return txnEdits(t).some(function(e){return String(e.by||"").toLowerCase().indexOf(q)>=0;});
+  })) return true;
   var num=q.replace(/[^0-9.]/g,"");
   if(num){
     if(String(Math.abs(khataBalance(k))).indexOf(num)>=0) return true;
@@ -2660,16 +2666,39 @@ function readOperator(){
   try{ localStorage.setItem(OPERATOR_LS_KEY,v); }catch(e){}
   return v;
 }
+/* Audit trail (Shawon, 28 Dec 2026): who created each entry stays, and
+   every later edit appends who edited it (operator + date/time + what
+   changed) — editing never overwrites the creator name. Same for জমা,
+   বাকি and the বিকাশ/নগদ category বাকি. Old entries without operator
+   show nothing, no fake names. */
+function txnEdits(t){ return (t && Array.isArray(t.edits)) ? t.edits : []; }
+function txnLastActor(t){
+  var e=txnEdits(t);
+  if(e.length && e[e.length-1].by) return e[e.length-1].by;
+  return (t && t.operator) || "";
+}
 function operatorHtml(t){
-  var out="";
-  if(t && t.operator) out+=' · <span class="muted small">👤 '+esc(t.operator)+'</span>';
-  if(t && t.restoredBy) out+=' · <span class="muted small">↩️ ফেরত: '+esc(t.restoredBy)+'</span>';
+  if(!t) return "";
+  var edits=txnEdits(t), out="";
+  if(t.operator) out+=' · <span class="muted small">'+(edits.length?"তৈরি: ":"")+'👤 '+esc(t.operator)+'</span>';
+  edits.forEach(function(e){
+    out+='<br><span class="muted small">✏️ সম্পাদনা: 👤 '+esc(e.by||"")+
+      (e.date?' · '+esc(e.date)+(e.time?" "+esc(e.time):""):"")+
+      (e.changes?' · '+esc(e.changes):"")+'</span>';
+  });
+  if(t.restoredBy) out+=' · <span class="muted small">↩️ ফেরত: '+esc(t.restoredBy)+'</span>';
   return out;
 }
 function operatorText(t){
-  var out="";
-  if(t && t.operator) out+=" · 👤 "+esc(t.operator);
-  if(t && t.restoredBy) out+=" · ↩️ ফেরত: "+esc(t.restoredBy);
+  if(!t) return "";
+  var edits=txnEdits(t), out="";
+  if(t.operator) out+=" · "+(edits.length?"তৈরি: ":"")+"👤 "+esc(t.operator);
+  edits.forEach(function(e){
+    out+=" · ✏️ সম্পাদনা: 👤 "+esc(e.by||"")+
+      (e.date?" ("+esc(e.date)+(e.time?" "+esc(e.time):"")+")":"")+
+      (e.changes?" "+esc(e.changes):"");
+  });
+  if(t.restoredBy) out+=" · ↩️ ফেরত: "+esc(t.restoredBy);
   return out;
 }
 function khataModalHtml(title,body,saveId,saveLabel,locked,extra){
@@ -2737,7 +2766,8 @@ function renderKhataForm(){
       '<div><label>ধরন</label><input type="text" value="'+esc(KHATA_TXN_LABEL[txn.type]||txn.type)+'" disabled></div>'+
       '<div><label>টাকা (€)</label><input type="text" inputmode="decimal" autocomplete="off" class="amt" id="khEditAmount" value="'+(n(txn.amount)||"")+'" placeholder="€"></div>'+
       '<div><label>নোট / কারণ</label><input type="text" id="khEditNote" value="'+esc(txn.note||"")+'"></div>'+
-      '</div>'+operatorFieldHtml(),"txnedit","Save করুন",isLocked(txn.date),"");
+      '</div>'+operatorFieldHtml(),"txnedit","Save করুন",isLocked(txn.date),
+      (txn.operator?'<p class="muted small" style="margin-top:10px">তৈরি: 👤 '+esc(txn.operator)+' — edit করলে আপনার নামও সম্পাদনা হিসেবে যোগ হবে, আগের নাম মুছবে না।</p>':""));
     var ea=document.getElementById("khEditAmount"); if(ea) ea.focus();
   } else if(khataForm.mode==="delete"){
     var dp=(state.khata||[]).filter(function(x){return x.id===khataForm.id;})[0];
@@ -2840,7 +2870,16 @@ function bindKhataForm(){
       if(isLocked(txn.date)||isLocked(edate)){ toast("দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
       var eamount=n(document.getElementById("khEditAmount").value);
       if(eamount<=0){ toast("টাকার পরিমাণ ঠিক বসান"); return; }
-      txn.date=edate; txn.amount=eamount; txn.note=document.getElementById("khEditNote").value.trim(); txn.operator=operator;
+      var enote=document.getElementById("khEditNote").value.trim();
+      var echanges=[];
+      if(edate!==txn.date) echanges.push("তারিখ "+txn.date+"→"+edate);
+      if(r2(eamount)!==r2(n(txn.amount))) echanges.push("টাকা "+fmt(n(txn.amount))+"→"+fmt(eamount));
+      if(enote!==(txn.note||"")) echanges.push("নোট বদল");
+      if(!Array.isArray(txn.edits)) txn.edits=[];
+      txn.edits.push({by:operator,date:todayStr(),time:nowTimeStr(),
+        changes:echanges.length?echanges.join(" · "):"কোনো বদল ছাড়া edit"});
+      txn.date=edate; txn.amount=eamount; txn.note=enote;
+      /* creator (txn.operator) stays; editor is in txn.edits */
       person.txns.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;});
       refreshArchived(person); khataForm=null;
       save(); renderAll(); toast("Entry edit সেভ হলো");
@@ -2858,12 +2897,19 @@ function bindKhataForm(){
       var pp=(state.khata||[]).filter(function(x){return x.id===khataForm.id;})[0]; if(!pp) return;
       var pname=document.getElementById("khPersonName").value.trim();
       if(!pname){ toast("আগে নাম লিখুন"); return; }
+      var pchanges=[];
+      if(pname!==pp.name) pchanges.push("নাম "+pp.name+"→"+pname);
       pp.name=pname;
       if(pp.kind==="baki"){
         var pcustom=document.getElementById("khPersonCustomCat").value.trim();
-        pp.category=pcustom||document.getElementById("khPersonCategory").value;
+        var pnewcat=pcustom||document.getElementById("khPersonCategory").value;
+        if(pnewcat!==(pp.category||"")) pchanges.push("category "+(pp.category||"—")+"→"+pnewcat);
+        pp.category=pnewcat;
         if(pcustom && state.bakiCategories.indexOf(pcustom)<0) state.bakiCategories.push(pcustom);
       }
+      if(!Array.isArray(pp.editHistory)) pp.editHistory=[];
+      pp.editHistory.push({by:operator,date:todayStr(),time:nowTimeStr(),
+        changes:pchanges.length?pchanges.join(" · "):"কোনো বদল ছাড়া edit"});
       pp.editedBy=operator;
       khataForm=null; save(); renderAll(); toast("Edit সেভ হলো");
     } else if(mode==="restore"||mode==="permadel"){
@@ -2904,7 +2950,8 @@ function personRowMetaParts(k){
   var tm=txnTime(latest);
   return {
     category:(k.kind==="baki" ? ((k.category||"").trim()||"Others") : ""),
-    dateText:(latest.date ? prettyRowDate(latest.date)+(tm?" · "+tm:"") : "")
+    dateText:(latest.date ? prettyRowDate(latest.date)+(tm?" · "+tm:"") : ""),
+    operator:txnLastActor(latest)
   };
 }
 function personRowMeta(k){
@@ -2917,7 +2964,10 @@ function personRowMetaHtml(k){
   var p=personRowMetaParts(k);
   return '<span class="pmeta'+(p.category?"":" nocat")+'">'+
     (p.category?'<span class="chip blue pcat">'+esc(p.category)+'</span>':"")+
-    (p.dateText?'<span class="pdate">'+esc(p.dateText)+'</span>':"")+'</span>';
+    '<span class="pdatewrap">'+
+    (p.dateText?'<span class="pdate">'+esc(p.dateText)+'</span>':"")+
+    (p.operator?'<span class="poperator" title="শেষ operator">👤 '+esc(p.operator)+'</span>':"")+
+    '</span></span>';
 }
 function personCard(k,serial){
   var bal=khataBalance(k), locked=isLocked(currentDate);
@@ -2958,6 +3008,10 @@ function personCard(k,serial){
     (k.archived?' · <span class="chip">🗄️ Archive · শেষ '+esc(k.archivedDate||"")+'</span>':"")+
     ' · প্রথম entry '+esc((khataLiveTxns(k)[0]&&khataLiveTxns(k)[0].date)||k.createdDate||"")+
     (k.editedBy?' · <span class="muted small">✏️ 👤 '+esc(k.editedBy)+'</span>':"")+
+    ((Array.isArray(k.editHistory)&&k.editHistory.length)
+      ? '<br><span class="muted small">'+k.editHistory.map(function(e){
+          return '✏️ সম্পাদনা: 👤 '+esc(e.by||"")+(e.date?' · '+esc(e.date)+(e.time?" "+esc(e.time):""):"")+(e.changes?' · '+esc(e.changes):"");
+        }).join("<br>")+'</span>' : "")+
     ' · মোট '+khataLiveTxns(k).length+' entry'+(khataFilterRange(k.kind)?' · filter-এ '+shownTxns.length+' entry':'')+'</p>'+
     '<div style="margin-top:8px">'+hist+'</div>'+
     '<div class="toolbar no-print" style="margin-top:10px">'+actions+
