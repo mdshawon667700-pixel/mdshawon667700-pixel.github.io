@@ -2646,15 +2646,14 @@ function categoryOptions(selected){
   return cats.map(function(c){
     return '<option value="'+esc(c)+'"'+(c===selected?" selected":"")+'>'+esc(c)+'</option>'; }).join("");
 }
-/* Operator name (Shawon, 27 Dec 2026): mandatory in every বাকি/জমা
-   new/edit/delete popup. Prefilled with the last operator used on this
-   PC (local UI preference only, never synced); the name saved on each
+/* Operator name (Shawon, 27-28 Dec 2026): mandatory in every বাকি/জমা
+   new/edit/delete popup, and the box opens EMPTY every time — whoever
+   is doing the entry/edit/delete types their own name; the previous
+   operator's name is never prefilled. The name saved on each
    entry/action syncs/backups with the main hisab as normal. */
-var OPERATOR_LS_KEY="iba5.lastOperator";
-function lastOperator(){ try{ return localStorage.getItem(OPERATOR_LS_KEY)||""; }catch(e){ return ""; } }
 function operatorFieldHtml(){
   return '<div style="margin-top:12px"><label>👤 অপারেটরের নাম (Operator name) *</label>'+
-    '<input type="text" id="khOperator" placeholder="কে entry করছেন" autocomplete="off" value="'+esc(lastOperator())+'"></div>';
+    '<input type="text" id="khOperator" placeholder="কে entry করছেন — নিজের নাম লিখুন" autocomplete="off" value=""></div>';
 }
 function readOperator(){
   var el=document.getElementById("khOperator");
@@ -2663,7 +2662,6 @@ function readOperator(){
     if(el){ el.classList.add("field-error"); el.focus();
       el.addEventListener("input",function(){ el.classList.remove("field-error"); },{once:true}); }
     return null; }
-  try{ localStorage.setItem(OPERATOR_LS_KEY,v); }catch(e){}
   return v;
 }
 /* Audit trail (Shawon, 28 Dec 2026): who created each entry stays, and
