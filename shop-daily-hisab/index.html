@@ -352,7 +352,14 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
   #khataPrint td.num,#khataPrint th.num{text-align:right;white-space:nowrap}
   #khataPrint .hist{font-size:10.5pt}
   #khataPrint tfoot td{font-weight:800;background:#f3f3f3!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  /* General monthly PDF: compact sheet, no wasted space */
+  #khataPrint .general-print-sheet{page:generalSheet;font-size:9.5pt;line-height:1.25}
+  #khataPrint .general-print-sheet h2{font-size:13pt;margin:0 0 2px}
+  #khataPrint .general-print-sheet .print-meta{font-size:8.5pt;margin-bottom:4px}
+  #khataPrint .general-print-sheet th,#khataPrint .general-print-sheet td{padding:2.5px 4px}
+  #khataPrint .general-print-sheet th{font-size:9pt}
 }
+@page generalSheet{size:A4;margin:8mm}
 </style>
 </head>
 <body>
@@ -3232,13 +3239,13 @@ function generalSheetHtml(){
   }).join("");
   var tDaily=rows.length?r2(n(rows[rows.length-1].dailyCash)):0;
   var title=m?("General মাসের হিসাব — "+m+(isGeneralMonthClosed(m)?" 🔒 Close করা":"")):"General হিসাব — সব মাস";
-  return '<h2>🧾 '+esc(title)+'</h2>'+
+  return '<div class="general-print-sheet"><h2>🧾 '+esc(title)+'</h2>'+
     '<div class="print-meta">IBA5 · General · DAILY CASH প্রতি মাসে zero থেকে শুরু</div>'+
     '<table><thead><tr><th>No.</th><th>তারিখ</th><th class="num">POS</th><th class="num">CASH</th><th class="num">TOTAL</th><th class="num">COST</th><th>Cost reason</th><th class="num">DAILY CASH</th></tr></thead>'+
     '<tbody>'+(body||'<tr><td colspan="8">এই মাসে কোনো entry নেই</td></tr>')+'</tbody>'+
     '<tfoot><tr><td colspan="2">মোট</td><td class="num">'+fmt(r2(tPos))+'</td><td class="num">'+fmt(r2(tCash))+'</td>'+
     '<td class="num">'+fmt(r2(tTotal))+'</td><td class="num">'+fmt(r2(tCost))+'</td>'+
-    '<td>(POS+Cash) − Cost = '+fmt(r2(tPos+tCash-tCost))+'</td><td class="num">'+fmt(tDaily)+'</td></tr></tfoot></table>';
+    '<td>(POS+Cash) − Cost = '+fmt(r2(tPos+tCash-tCost))+'</td><td class="num">'+fmt(tDaily)+'</td></tr></tfoot></table></div>';
 }
 function genVal(id){ var el=document.getElementById(id); return el?n(el.value):0; }
 function genUpdatePreview(){
