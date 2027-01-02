@@ -278,11 +278,14 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
 .gen-entry input.gen-reason{text-align:left;font-weight:600;font-size:15px}
 .gen-entry input.gen-auto{background:var(--soft);color:var(--green);border-color:#bcd8c6}
 .gen-entry .btn.primary{min-height:46px;padding:10px 18px;font-size:16px;white-space:nowrap}
-.gen-head,.gen-row{display:grid;grid-template-columns:44px 150px 1fr 1fr 1fr 1fr 1.7fr 1.15fr auto;gap:10px;align-items:center;padding:9px 10px}
+.gen-head,.gen-row{display:grid;grid-template-columns:44px 150px minmax(92px,1fr) minmax(92px,1fr) minmax(92px,1fr) minmax(92px,1fr) minmax(130px,1.5fr) minmax(104px,1.1fr) 196px;gap:10px;align-items:center;padding:9px 10px}
+.gen-head>div:nth-child(n+3):nth-child(-n+6),.gen-head>div:nth-child(8){text-align:right}
+.gen-row .num{text-align:right}
 .gen-serial{font-weight:800;color:var(--green);text-align:center!important}
 .gen-head{font-size:12.5px;color:var(--muted);font-weight:800;letter-spacing:.4px;border-bottom:2px solid var(--line)}
 .gen-head>div,.gen-row>div{text-align:right;min-width:0}
-.gen-head>div:first-child,.gen-row>div:first-child{text-align:left}
+.gen-head>div:first-child,.gen-row>div:first-child{text-align:center}
+.gen-head>div:nth-child(2),.gen-row .gen-when{text-align:left}
 .gen-row{border-bottom:1px dashed var(--line)}
 .gen-row:nth-child(even){background:#f7faf7}
 .gen-row .num{font-weight:700}
@@ -294,7 +297,12 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
 .gen-toolbar .btn{min-height:42px}
 .gen-closed-badge{display:inline-block;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;border-radius:999px;padding:6px 12px;font-weight:800}
 .gen-open-badge{display:inline-block;background:var(--soft);color:var(--green);border:1px solid #bcd8c6;border-radius:999px;padding:6px 12px;font-weight:800}
-.gen-datehead{font-weight:800;color:var(--green);background:var(--soft);border-radius:8px;padding:6px 10px;margin:14px 0 2px}
+.gen-datehead{display:grid;grid-template-columns:44px 150px minmax(92px,1fr) minmax(92px,1fr) minmax(92px,1fr) minmax(92px,1fr) minmax(130px,1.5fr) minmax(104px,1.1fr) 196px;gap:10px;align-items:center;width:100%;text-align:left;font:inherit;font-weight:800;color:var(--green);background:var(--soft);border:1px solid #bcd8c6;border-radius:8px;padding:9px 10px;margin:10px 0 2px;cursor:pointer}
+.gen-datehead .num{text-align:right}
+.gen-datehead .gen-date-cell{text-align:left}
+.gen-datehead .gen-serial{text-align:center}
+.gen-datehead .gen-chevron{text-align:right;color:var(--muted);font-weight:700}
+.gen-detail{background:#fbfdfb}
 /* General summary boxes (2026-12-27): totals on top, grand (POS+Cash)-Cost highlighted, bigger but not too big */
 .gen-summary{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px}
 .gen-summary .co-box{padding:14px}
@@ -319,6 +327,9 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
   .gen-row .gen-reason-cell{grid-column:1/-1;text-align:left}
   .gen-row .gen-actions{grid-column:1/-1;justify-content:flex-end}
   .gen-row .gen-actions::before{display:none}
+  .gen-datehead{grid-template-columns:36px 1fr auto;gap:6px 10px}
+  .gen-datehead .num,.gen-datehead .gen-reason-cell{display:none}
+  .gen-datehead .gen-daily{display:block;text-align:right}
 }
 .wk-row{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;flex-wrap:wrap}
 .wk-row .wk-label{font-weight:700;min-width:0}
@@ -533,7 +544,7 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
             <input type="text" class="gen-auto" id="genDaily" readonly tabindex="-1" value="€0.00"></div>
           <button type="button" class="btn primary" id="genSaveBtn">💾 Save করুন</button>
         </div>
-        <p class="muted small" style="margin-top:10px">TOTAL = CASH + POS · DAILY CASH = CASH − COST + একই মাসের আগের entry-র DAILY CASH · নতুন মাস zero থেকে শুরু</p>
+        <p class="muted small" style="margin-top:10px">TOTAL = CASH + POS · DAILY CASH = CASH − COST + একই মাসের আগের entry-র DAILY CASH · নতুন মাস zero থেকে শুরু · দোকান বন্ধ থাকলে সব amount 0 দিয়েও Save হবে (কারণে SHOP OFF লিখুন)</p>
         <div class="gen-toolbar no-print">
           <div><label>মাস filter</label>
             <input type="month" id="genMonthFilter"></div>
@@ -3325,6 +3336,7 @@ function renderGeneralSummary(sorted){
     gbox("main-joma","📅 Total Daily Cash",fmt(tDaily),"DAILY CASH balance")+
     gbox("gen-grand","⭐ (POS+Cash) − Cost",fmt(grand),"POS + Cash − total Cost");
 }
+var genOpenDates={};
 function renderGeneral(){
   var gd=document.getElementById("genDate");
   if(gd && !gd.value && document.activeElement!==gd) gd.value=todayStr();
@@ -3339,26 +3351,55 @@ function renderGeneral(){
     el.innerHTML='<div class="card"><p class="muted">'+(fm?esc(fm)+' মাসে কোনো General entry নেই।':'এখনো কোনো General entry নেই।')+' উপরে POS / CASH / COST বসিয়ে Save করুন।</p></div>';
     return;
   }
-  var html='<div class="card"><div class="gen-head"><div>No.</div><div>তারিখ</div><div>POS</div><div>CASH</div><div>TOTAL</div><div>COST</div><div style="text-align:left">Cost reason</div><div>DAILY CASH</div><div></div></div>';
-  var lastDate=null, serial=0, serialMonth=null;
-  sorted.forEach(function(e,idx){
-    if(e.date!==lastDate){ html+='<div class="gen-datehead">'+esc(e.date)+(isGeneralMonthClosed(e.date)?' · 🔒 মাস Close করা':"")+'</div>'; lastDate=e.date; }
-    if(generalMonthOf(e.date)!==serialMonth){ serial=0; serialMonth=generalMonthOf(e.date); }
-    serial++;
-    var lk=isLocked(e.date)||isGeneralMonthClosed(e.date);
-    html+='<div class="gen-row">'+
-      '<div class="gen-serial">'+serial+'</div>'+
-      '<div class="gen-when">'+esc(e.date)+(e.time?' · <span class="muted txn-time">'+esc(e.time)+'</span>':"")+'</div>'+
-      '<div class="num" data-label="POS">'+fmt(n(e.pos))+'</div>'+
-      '<div class="num" data-label="CASH">'+fmt(n(e.cash))+'</div>'+
-      '<div class="num" data-label="TOTAL"><b>'+fmt(n(e.total))+'</b></div>'+
-      '<div class="num" data-label="COST">'+fmt(n(e.cost))+'</div>'+
-      '<div class="gen-reason-cell" data-label="Cost reason">'+(e.reason?esc(e.reason):"—")+'</div>'+
-      '<div class="num gen-daily" data-label="DAILY CASH">'+fmt(n(e.dailyCash))+'</div>'+
-      '<div class="gen-actions">'+
-        '<button type="button" class="btn small" data-genedit="'+esc(e.id)+'" '+(lk?"disabled":"")+'>✏️ সম্পাদনা</button>'+
-        '<button type="button" class="btn small danger" data-gendel="'+esc(e.id)+'" '+(lk?"disabled":"")+'>🗑️ মুছুন</button>'+
-      '</div></div>';
+  var html='<div class="card"><div class="gen-head"><div>No.</div><div>তারিখ / সময়</div><div>POS</div><div>CASH</div><div>TOTAL</div><div>COST</div><div style="text-align:left">Cost reason</div><div>DAILY CASH</div><div></div></div>';
+  /* Entries collapsed by date (Shawon, 2 Jan 2027): one row per date
+     with serial/date/total summary, click date row to expand; expanded
+     rows show time only so the date is never shown twice. */
+  var groups=[], byDate={};
+  sorted.forEach(function(e){
+    if(!byDate[e.date]){ byDate[e.date]={date:e.date,items:[]}; groups.push(byDate[e.date]); }
+    byDate[e.date].items.push(e);
+  });
+  var serial=0, serialMonth=null, serialById={};
+  groups.forEach(function(g){
+    var firstSerial=null,lastSerial=null,tPos=0,tCash=0,tTotal=0,tCost=0,reasons=[];
+    g.items.forEach(function(e){
+      if(generalMonthOf(e.date)!==serialMonth){ serial=0; serialMonth=generalMonthOf(e.date); }
+      serial++; serialById[e.id]=serial;
+      if(firstSerial===null) firstSerial=serial;
+      lastSerial=serial;
+      tPos+=n(e.pos); tCash+=n(e.cash); tTotal+=n(e.total); tCost+=n(e.cost);
+      if(e.reason && reasons.indexOf(e.reason)<0) reasons.push(e.reason);
+    });
+    var open=!!genOpenDates[g.date];
+    var serialLabel=(firstSerial===lastSerial)?String(firstSerial):(firstSerial+"–"+lastSerial);
+    html+='<button type="button" class="gen-datehead" data-gendate="'+esc(g.date)+'" aria-expanded="'+(open?"true":"false")+'">'+
+      '<span class="gen-serial">'+serialLabel+'</span>'+
+      '<span class="gen-date-cell">'+esc(g.date)+(isGeneralMonthClosed(g.date)?' · 🔒':"")+'</span>'+
+      '<span class="num">'+fmt(r2(tPos))+'</span>'+
+      '<span class="num">'+fmt(r2(tCash))+'</span>'+
+      '<span class="num">'+fmt(r2(tTotal))+'</span>'+
+      '<span class="num">'+fmt(r2(tCost))+'</span>'+
+      '<span class="gen-reason-cell">'+g.items.length+'টি entry'+(reasons.length?' · '+esc(reasons.join(", ")):"")+'</span>'+
+      '<span class="num gen-daily">'+fmt(n(g.items[g.items.length-1].dailyCash))+'</span>'+
+      '<span class="gen-chevron">'+(open?"▲ বন্ধ করুন":"▼ খুলুন")+'</span></button>';
+    if(!open) return;
+    g.items.forEach(function(e){
+      var lk=isLocked(e.date)||isGeneralMonthClosed(e.date);
+      html+='<div class="gen-row gen-detail">'+
+        '<div class="gen-serial">'+serialById[e.id]+'</div>'+
+        '<div class="gen-when">'+(e.time?'<span class="muted txn-time">'+esc(e.time)+'</span>':"—")+'</div>'+
+        '<div class="num" data-label="POS">'+fmt(n(e.pos))+'</div>'+
+        '<div class="num" data-label="CASH">'+fmt(n(e.cash))+'</div>'+
+        '<div class="num" data-label="TOTAL"><b>'+fmt(n(e.total))+'</b></div>'+
+        '<div class="num" data-label="COST">'+fmt(n(e.cost))+'</div>'+
+        '<div class="gen-reason-cell" data-label="Cost reason">'+(e.reason?esc(e.reason):"—")+'</div>'+
+        '<div class="num gen-daily" data-label="DAILY CASH">'+fmt(n(e.dailyCash))+'</div>'+
+        '<div class="gen-actions">'+
+          '<button type="button" class="btn small" data-genedit="'+esc(e.id)+'" '+(lk?"disabled":"")+'>✏️ সম্পাদনা</button>'+
+          '<button type="button" class="btn small danger" data-gendel="'+esc(e.id)+'" '+(lk?"disabled":"")+'>🗑️ মুছুন</button>'+
+        '</div></div>';
+    });
   });
   el.innerHTML=html+"</div>";
 }
@@ -3905,7 +3946,9 @@ document.getElementById("genSaveBtn").addEventListener("click",function(){
   if(isLocked(date)){ toast(date+" দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
   var pos=r2(genVal("genPos")), cash=r2(genVal("genCash")), cost=r2(genVal("genCost"));
   var reason=(document.getElementById("genReason").value||"").trim();
-  if(!pos && !cash && !cost){ toast("আগে POS, CASH বা COST-এর একটা amount বসান"); document.getElementById("genPos").focus(); return; }
+  /* Zero entry allowed (Shawon, 2 Jan 2027): shop-off day saves with
+     POS/CASH/COST all 0, e.g. reason SHOP OFF. Date still required
+     (defaults to today), closed-month block above unchanged. */
   var e={id:uid(),date:date,time:nowTimeStr(),createdAt:Date.now(),
     pos:pos,cash:cash,cost:cost,reason:reason,total:0,dailyCash:0};
   generalEntries().push(e);
@@ -3920,6 +3963,8 @@ document.getElementById("genSaveBtn").addEventListener("click",function(){
   document.getElementById("genPos").focus();
 });
 document.getElementById("generalList").addEventListener("click",function(ev){
+  var dh=ev.target.closest("[data-gendate]");
+  if(dh){ var d=dh.getAttribute("data-gendate"); genOpenDates[d]=!genOpenDates[d]; renderGeneral(); return; }
   var ed=ev.target.closest("[data-genedit]"), del=ev.target.closest("[data-gendel]");
   if(ed){ openGeneralEdit(ed.getAttribute("data-genedit")); return; }
   if(!del) return;
