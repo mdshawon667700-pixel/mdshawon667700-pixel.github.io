@@ -3885,6 +3885,7 @@ function renderDashboard(){
   var provHtml=prov.map(function(p){
     var bp=d.bk.byProvider[p[0]];
     return '<div class="dash-prov"><span style="color:'+p[2]+'">■</span> <b>'+p[1]+'</b> — '+bp.count+'টা · '+esc(bkBdt(bp.bdt))+
+      ' · <b>'+esc(fmt(bp.eur))+' পাঠানো</b>'+
       ' · Due <span class="dash-due">'+esc(fmt(d.due[p[0]]))+'</span>'+
       bar(bp.count/maxCount*100,p[2])+'</div>';
   }).join("");
@@ -3929,6 +3930,7 @@ function renderDashboard(){
       '<div class="dash-card dash-wide" data-goto="bkash">'+
         '<div class="dash-lab">📱 বিকাশ / নগদ / ফ্লেক্সি</div>'+provHtml+
         '<div class="dash-row"><span>মোট '+d.bk.count+'টা · '+esc(bkBdt(d.bk.bdt))+'</span>'+
+        '<span><b>মোট '+esc(fmt(d.bk.eur))+' পাঠানো</b></span>'+
         '<span>চার্জ '+esc(fmt(d.bk.charge))+'</span>'+
         '<span class="dash-due">মোট Due '+esc(fmt(d.dueTotal))+'</span></div></div>'+
       '<div class="dash-card dash-wide" data-goto="general">'+
