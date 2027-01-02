@@ -1688,11 +1688,15 @@ function bkashApplyData(obj){
     }catch(e){}
   });
   reloadBkashFrame();
+  /* Dashboard bkash/due figures read this history: recompute at once so a
+     sync pull from the other PC updates charts without manual refresh. */
+  if(typeof renderDashboard==="function") renderDashboard();
   return true;
 }
 function bkashClearData(){
   BKASH_KEYS.forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} });
   reloadBkashFrame();
+  if(typeof renderDashboard==="function") renderDashboard();
 }
 function bkashFrameHtml(){
   var bin=atob(BKASH_APP_B64), bytes=new Uint8Array(bin.length);
@@ -4602,6 +4606,10 @@ function tryUnlock(){
 }
 document.getElementById("pinUnlockBtn").addEventListener("click",tryUnlock);
 document.getElementById("pinInput").addEventListener("keydown",function(e){ if(e.key==="Enter") tryUnlock(); });
+/* Other tab / bkash iframe writes: dashboard figures recompute live. */
+window.addEventListener("storage",function(e){
+  if(e.key==="iba5_transaction_history"||e.key===LS_KEY) renderDashboard();
+});
 /* init */
 document.getElementById("monthInput").value=monthOf(currentDate);
 renderAll();
@@ -4614,7 +4622,7 @@ window.SDH={getState:function(){return state;},
   companyPos:companyPos,openingPos:openingPos,companyDayNetCash:companyDayNetCash,bakiDayNet:bakiDayNet,sendGross:sendGross,cardGross:cardGross,migrate:migrate,
   cashExpected:cashExpected,bakiBalances:bakiBalances,khataBalance:khataBalance,khataDayNet:khataDayNet,khataOutstanding:khataOutstanding,bakiOutstandingSplit:bakiOutstandingSplit,isBkashNagadCategory:isBkashNagadCategory,bakiTotals:bakiTotals,khataSerialList:khataSerialList,personCard:personCard,personRowMeta:personRowMeta,khataSheetHtml:khataSheetHtml,refreshArchived:refreshArchived,khataLiveTxns:khataLiveTxns,khataDeletedList:khataDeletedList,khataTotals:khataTotals,
   setDate:function(d){currentDate=d;renderAll();},renderAll:renderAll,generalEntries:generalEntries,generalRecalcList:generalRecalcList,renderGeneral:renderGeneral,isGeneralMonthClosed:isGeneralMonthClosed,generalSheetHtml:generalSheetHtml,generalFilteredEntries:generalFilteredEntries,setGeneralFilter:function(m){genFilterMonth=m;renderGeneral();},
-  collectActivities:collectActivities,renderActivity:renderActivity,activitySheetHtml:activitySheetHtml,activityTotals:activityTotals,SHOW_REPORT_EXTRAS:SHOW_REPORT_EXTRAS,setActivity:function(open,date){activityOpen=!!open; if(date)activityDate=date; renderReportButtons(); renderActivity();},bkashDayTotals:bkashDayTotals,bkashSummarySheetHtml:bkashSummarySheetHtml,renderBkashSummary:renderBkashSummary,toggleReportPanel:toggleReportPanel,reportPanelState:function(){return {activityOpen:activityOpen,bkashSummaryOpen:bkashSummaryOpen};},setBkashSummary:function(open,date){bkashSummaryOpen=!!open; if(date)bkashSummaryDate=date; renderReportButtons(); renderBkashSummary();},setPart:function(p){currentPart=p;renderAll();},resetKhataOnly:resetKhataOnly,toast:toast,bkashSnapshot:bkashSnapshot,bkashApplyData:bkashApplyData,bkashClearData:bkashClearData,bkashHasData:bkashHasData,BKASH_KEYS:BKASH_KEYS,ensureBkashFrame:ensureBkashFrame,fitBkashFrame:fitBkashFrame,bkashZoom:function(){return BKASH_ZOOM;},bkashZoomForWidth:bkashZoomForWidth,weeklyBackupDue:weeklyBackupDue,weeklyNextDue:weeklyNextDue,backupKhataSheetHtml:backupKhataSheetHtml,backupSummarySheetHtml:backupSummarySheetHtml,openBackupCenter:openBackupCenter,markBackupItemDone:markBackupItemDone};
+  collectActivities:collectActivities,renderActivity:renderActivity,activitySheetHtml:activitySheetHtml,activityTotals:activityTotals,SHOW_REPORT_EXTRAS:SHOW_REPORT_EXTRAS,setActivity:function(open,date){activityOpen=!!open; if(date)activityDate=date; renderReportButtons(); renderActivity();},bkashDayTotals:bkashDayTotals,dashData:dashData,renderDashboard:renderDashboard,bkashSummarySheetHtml:bkashSummarySheetHtml,renderBkashSummary:renderBkashSummary,toggleReportPanel:toggleReportPanel,reportPanelState:function(){return {activityOpen:activityOpen,bkashSummaryOpen:bkashSummaryOpen};},setBkashSummary:function(open,date){bkashSummaryOpen=!!open; if(date)bkashSummaryDate=date; renderReportButtons(); renderBkashSummary();},setPart:function(p){currentPart=p;renderAll();},resetKhataOnly:resetKhataOnly,toast:toast,bkashSnapshot:bkashSnapshot,bkashApplyData:bkashApplyData,bkashClearData:bkashClearData,bkashHasData:bkashHasData,BKASH_KEYS:BKASH_KEYS,ensureBkashFrame:ensureBkashFrame,fitBkashFrame:fitBkashFrame,bkashZoom:function(){return BKASH_ZOOM;},bkashZoomForWidth:bkashZoomForWidth,weeklyBackupDue:weeklyBackupDue,weeklyNextDue:weeklyNextDue,backupKhataSheetHtml:backupKhataSheetHtml,backupSummarySheetHtml:backupSummarySheetHtml,openBackupCenter:openBackupCenter,markBackupItemDone:markBackupItemDone};
 </script>
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
