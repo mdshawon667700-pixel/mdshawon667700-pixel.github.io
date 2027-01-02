@@ -3493,7 +3493,7 @@ function activityTotals(date){
 }
 function activitySheetHtml(){
   var date=activityDate||currentDate||todayStr();
-  var acts=collectActivities(date), tot=activityTotals(date);
+  var acts=collectActivities(date);
   function sec(group,title){
     var list=acts.filter(function(a){return a.group===group;});
     if(!list.length) return "";
@@ -3506,10 +3506,6 @@ function activitySheetHtml(){
       }).join("")+"</tbody></table>";
   }
   return '<div class="general-print-sheet"><h2>📋 দৈনিক Activity — '+esc(date)+"</h2>"+
-    '<div class="print-meta">বাকি: '+fmt(tot.bakiTotal)+" ("+tot.bakiTotalCount+"টা) [দেওয়া "+fmt(tot.bakiAdded)+
-    " · পরিশোধ "+fmt(tot.bakiRepaid)+"] · জমা: "+fmt(tot.jomaTotal)+" ("+tot.jomaTotalCount+"টা) [নেওয়া "+
-    fmt(tot.jomaAdded)+" · Send "+fmt(tot.jomaSent)+" · Cash ফেরত "+fmt(tot.jomaCashback)+
-    "] · মোট কাজ: "+acts.length+"টা</div>"+
     (acts.length? sec("baki","🟠 বাকি")+sec("joma","🔵 জমা")+sec("edit","✏️ Edit / Delete")
       : "<p>এই তারিখে কোনো বাকি/জমা activity নাই।</p>")+"</div>";
 }
@@ -3518,9 +3514,6 @@ function renderActivity(){
   if(!activityOpen){ wrap.innerHTML=""; return; }
   if(!activityDate) activityDate=currentDate||todayStr();
   var acts=collectActivities(activityDate);
-  var tot=activityTotals(activityDate);
-  var bakiAdded=tot.bakiAdded,jomaAdded=tot.jomaAdded,bakiCount=tot.bakiCount,jomaCount=tot.jomaCount;
-  var bakiRepaid=tot.bakiRepaid,jomaOut=tot.jomaOut;
   function actCard(a){
     var meta=[];
     if(activityDate.length===7&&a.date) meta.push(esc(a.date));
@@ -3548,11 +3541,6 @@ function renderActivity(){
     '<button class="btn small" id="activityTodayBtn">আজ</button>'+
     '<div class="spacer"></div>'+
     '<button class="btn small primary" id="activityPdfBtn">🖨️ PDF / Print</button></div>'+
-    '<div class="act-sum">'+
-    '<div class="act-box baki"><div class="t">বাকি</div><div class="v">'+fmt(tot.bakiTotal)+'</div><div class="c">'+tot.bakiTotalCount+'টা · দেওয়া '+fmt(bakiAdded)+' · পরিশোধ '+fmt(bakiRepaid)+'</div></div>'+
-    '<div class="act-box joma"><div class="t">জমা</div><div class="v">'+fmt(tot.jomaTotal)+'</div><div class="c">'+tot.jomaTotalCount+'টা · নেওয়া '+fmt(jomaAdded)+' · Send/ফেরত '+fmt(jomaOut)+'</div></div>'+
-    '<div class="act-box total"><div class="t">মোট কাজ</div><div class="v">'+acts.length+'টা</div><div class="c">'+(isMonth?"এই মাস":(isToday?"আজ":"ওই দিন"))+'</div></div>'+
-    '</div>'+
     (acts.length? actSection("baki","🟠 বাকি")+actSection("joma","🔵 জমা")+actSection("edit","✏️ Edit / Delete")
       : '<p class="muted" style="margin-top:10px">এই তারিখে কোনো বাকি/জমা activity নাই।</p>')+
     '</div>';
