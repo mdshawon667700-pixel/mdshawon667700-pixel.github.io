@@ -528,9 +528,11 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
         <div class="toolbar">
           <div><label>মাস বাছুন</label><input type="month" id="monthInput"></div>
           <div class="spacer"></div>
+          <button class="btn primary" id="activityBtn">📋 দৈনিক Activity / দিনের কাজ</button>
           <button class="btn" id="printBtn">🖨️ Print / PDF</button>
         </div>
       </div>
+      <div id="activityBody"></div>
       <div id="reportBody"></div>
     </section>
 
@@ -2951,7 +2953,7 @@ function bindKhataForm(){
       if(isLocked(rtxn.date)){ toast(rtxn.date+" দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
       if(mode==="restore"){
         delete rtxn.deletedAt; delete rtxn.deletedDate; delete rtxn.deleteReason; delete rtxn.deletedBy;
-        rtxn.restoredBy=operator;
+        rtxn.restoredBy=operator; rtxn.restoredDate=todayStr(); rtxn.restoredTime=nowTimeStr();
         refreshArchived(rperson); khataForm=null;
         audit("khata-restore",rperson.name+" "+rtxn.date+" "+fmt(n(rtxn.amount))+" (👤 "+operator+")");
         save(); renderAll(); toast("Entry ফেরত আনা হলো"); return;
@@ -3343,6 +3345,104 @@ function openGeneralEdit(id){
   genEditUpdatePreview();
   var p=document.getElementById("genEditPos"); if(p) p.focus();
 }
+
+/* Daily Activity (Shawon, 2 Jan 2027): date-wise বাকি/জমা activities in
+   the Report tab — who did what on a day. Derived from existing stored
+   data only (person txns, txn.edits, deleted entries, person
+   editHistory), so past days show too; no new storage, sync/backup
+   unchanged. Everything else in Report stays as it was. */
+var activityOpen=false, activityDate="";
+function activityLabel(k,t){
+  if(k.kind==="joma"){
+    if(t.type==="deposit") return "💰 জমা নেওয়া হলো";
+    if(t.type==="sent") return "✈️ জমা Send / transfer হলো";
+    if(t.type==="cashback") return "💶 জমার Cash ফেরত দেওয়া হলো";
+  } else {
+    if(t.type==="given") return "📒 বাকি দেওয়া হলো";
+    if(t.type==="repaid") return "✓ বাকি পরিশোধ পাওয়া গেল";
+  }
+  return KHATA_TXN_LABEL[t.type]||t.type;
+}
+function collectActivities(date){
+  var out=[];
+  (state.khata||[]).forEach(function(k){
+    (k.txns||[]).forEach(function(t){
+      var base={name:k.name||"—",kind:k.kind,category:(k.kind==="baki"?(k.category||""):""),
+        amount:n(t.amount),note:t.note||""};
+      if(t.date===date){
+        out.push(Object.assign({},base,{time:t.time||"",label:activityLabel(k,t),
+          operator:t.operator||"",deleted:!!t.deletedAt,sort:(t.time||"")+"1"}));
+      }
+      txnEdits(t).forEach(function(e){
+        if(e.date===date) out.push(Object.assign({},base,{time:e.time||"",
+          label:"✏️ Entry সম্পাদনা",operator:e.by||"",
+          note:(e.changes||"")+(t.note?" · "+t.note:""),sort:(e.time||"")+"2"}));
+      });
+      var delDate=t.deletedDate||String(t.deletedAt||"").slice(0,10);
+      if(t.deletedAt && delDate===date){
+        out.push(Object.assign({},base,{time:String(t.deletedAt).slice(11,16),
+          label:"🗑️ Entry মুছে ফেলা হলো",operator:t.deletedBy||"",
+          note:"কারণ: "+(t.deleteReason||"—")+(t.note?" · "+t.note:""),
+          sort:String(t.deletedAt).slice(11,16)+"3"}));
+      }
+      if(t.restoredBy){
+        var rDate=t.restoredDate||t.date;
+        if(rDate===date) out.push(Object.assign({},base,{time:t.restoredTime||"",
+          label:"↩️ মুছে ফেলা Entry ফেরত আনা হলো",operator:t.restoredBy,
+          sort:(t.restoredTime||"")+"4"}));
+      }
+    });
+    (Array.isArray(k.editHistory)?k.editHistory:[]).forEach(function(e){
+      if(e.date===date) out.push({time:e.time||"",label:"✏️ নাম/category সম্পাদনা",
+        name:k.name||"—",kind:k.kind,category:(k.kind==="baki"?(k.category||""):""),
+        amount:null,operator:e.by||"",note:e.changes||"",sort:(e.time||"")+"5"});
+    });
+  });
+  out.sort(function(a,b){ return a.sort<b.sort?-1:a.sort>b.sort?1:0; });
+  return out;
+}
+function renderActivity(){
+  var wrap=document.getElementById("activityBody"); if(!wrap) return;
+  if(!activityOpen){ wrap.innerHTML=""; return; }
+  if(!activityDate) activityDate=currentDate||todayStr();
+  var acts=collectActivities(activityDate);
+  var bakiAdded=0,jomaAdded=0,bakiCount=0,jomaCount=0;
+  (state.khata||[]).forEach(function(k){
+    (k.txns||[]).forEach(function(t){
+      if(t.date!==activityDate || t.deletedAt) return;
+      if(k.kind==="baki"&&t.type==="given"){ bakiAdded+=n(t.amount); bakiCount++; }
+      if(k.kind==="joma"&&t.type==="deposit"){ jomaAdded+=n(t.amount); jomaCount++; }
+    });
+  });
+  var rows=acts.map(function(a,i){
+    return '<div class="rowline"><span>'+(i+1)+'. '+(a.time?esc(a.time)+" · ":"")+
+      a.label+' — <b>'+esc(a.name)+'</b>'+
+      (a.category?' <span class="chip blue">'+esc(a.category)+'</span>':"")+
+      (a.operator?' · 👤 '+esc(a.operator):' · <span class="muted small">operator নাম নাই (আগের entry)</span>')+
+      (a.note?' · <span class="muted">'+esc(a.note)+'</span>':"")+
+      (a.deleted?' · <span class="muted small">(পরে মুছে ফেলা হয়েছে)</span>':"")+
+      '</span><span class="num">'+(a.amount===null?"—":fmt(a.amount))+'</span></div>';
+  }).join("");
+  wrap.innerHTML='<div class="card"><h2>📋 দৈনিক Activity — '+esc(activityDate)+'</h2>'+
+    '<div class="toolbar no-print" style="margin-bottom:10px">'+
+    '<button class="btn small" id="activityPrevBtn">◀ আগের দিন</button>'+
+    '<div><label>তারিখ</label><input type="date" id="activityDateInput" value="'+esc(activityDate)+'"></div>'+
+    '<button class="btn small" id="activityNextBtn">পরের দিন ▶</button>'+
+    '<button class="btn small" id="activityTodayBtn">আজ</button>'+
+    '<div class="spacer"></div>'+
+    '<button class="btn small" id="activityCloseBtn">✕ বন্ধ করুন</button></div>'+
+    '<div class="rowline"><span>মোট বাকি দেওয়া ('+bakiCount+'টা)</span><span class="num">'+fmt(bakiAdded)+'</span></div>'+
+    '<div class="rowline"><span>মোট জমা নেওয়া ('+jomaCount+'টা)</span><span class="num">'+fmt(jomaAdded)+'</span></div>'+
+    '<div class="rowline"><span>মোট activity</span><span class="num">'+acts.length+'টা</span></div>'+
+    (acts.length? '<div style="margin-top:8px">'+rows+'</div>'
+      : '<p class="muted" style="margin-top:10px">এই তারিখে কোনো বাকি/জমা activity নাই।</p>')+
+    '</div>';
+  document.getElementById("activityPrevBtn").addEventListener("click",function(){ activityDate=shiftDate(activityDate,-1); renderActivity(); });
+  document.getElementById("activityNextBtn").addEventListener("click",function(){ activityDate=shiftDate(activityDate,1); renderActivity(); });
+  document.getElementById("activityTodayBtn").addEventListener("click",function(){ activityDate=todayStr(); renderActivity(); });
+  document.getElementById("activityCloseBtn").addEventListener("click",function(){ activityOpen=false; renderActivity(); });
+  document.getElementById("activityDateInput").addEventListener("change",function(e){ if(e.target.value){ activityDate=e.target.value; renderActivity(); } });
+}
 function renderReport(){
   var m=document.getElementById("monthInput").value || monthOf(currentDate);
   var net=companyDayNetCash(currentDate), d=day(currentDate,false), exp=cashExpected(currentDate), bk=bakiDayNet(currentDate);
@@ -3401,6 +3501,7 @@ function renderReport(){
           (diff===null?"—":fmt(diff))+"</td></tr>"; }).join("")+"</table></div></div>";
   }
   document.getElementById("reportBody").innerHTML=html;
+  renderActivity();
   function line(a,b){ return '<div class="rowline"><span>'+a+'</span><span class="num">'+b+"</span></div>"; }
 }
 function renderAll(){
@@ -3470,6 +3571,12 @@ document.getElementById("prevDayBtn").addEventListener("click",function(){ curre
 document.getElementById("nextDayBtn").addEventListener("click",function(){ currentDate=shiftDate(currentDate,1); cashDraft=null; closingOpen=false; renderAll(); });
 document.getElementById("todayBtn").addEventListener("click",function(){ currentDate=todayStr(); cashDraft=null; closingOpen=false; renderAll(); });
 document.getElementById("monthInput").addEventListener("change",renderReport);
+document.getElementById("activityBtn").addEventListener("click",function(){
+  activityOpen=!activityOpen;
+  if(activityOpen && !activityDate) activityDate=currentDate||todayStr();
+  renderActivity();
+  if(activityOpen){ var el=document.getElementById("activityBody"); if(el&&el.scrollIntoView) el.scrollIntoView({behavior:"smooth",block:"start"}); }
+});
 document.getElementById("printBtn").addEventListener("click",function(){
   renderReport();
   document.body.classList.remove("printing-khata");
@@ -4040,7 +4147,7 @@ window.SDH={getState:function(){return state;},
   companyPos:companyPos,openingPos:openingPos,companyDayNetCash:companyDayNetCash,bakiDayNet:bakiDayNet,sendGross:sendGross,cardGross:cardGross,migrate:migrate,
   cashExpected:cashExpected,bakiBalances:bakiBalances,khataBalance:khataBalance,khataDayNet:khataDayNet,khataOutstanding:khataOutstanding,bakiOutstandingSplit:bakiOutstandingSplit,isBkashNagadCategory:isBkashNagadCategory,bakiTotals:bakiTotals,khataSerialList:khataSerialList,personCard:personCard,personRowMeta:personRowMeta,khataSheetHtml:khataSheetHtml,refreshArchived:refreshArchived,khataLiveTxns:khataLiveTxns,khataDeletedList:khataDeletedList,khataTotals:khataTotals,
   setDate:function(d){currentDate=d;renderAll();},renderAll:renderAll,generalEntries:generalEntries,generalRecalcList:generalRecalcList,renderGeneral:renderGeneral,isGeneralMonthClosed:isGeneralMonthClosed,generalSheetHtml:generalSheetHtml,generalFilteredEntries:generalFilteredEntries,setGeneralFilter:function(m){genFilterMonth=m;renderGeneral();},
-  setPart:function(p){currentPart=p;renderAll();},toast:toast,bkashSnapshot:bkashSnapshot,bkashApplyData:bkashApplyData,bkashClearData:bkashClearData,bkashHasData:bkashHasData,BKASH_KEYS:BKASH_KEYS,ensureBkashFrame:ensureBkashFrame,fitBkashFrame:fitBkashFrame,bkashZoom:function(){return BKASH_ZOOM;},bkashZoomForWidth:bkashZoomForWidth,weeklyBackupDue:weeklyBackupDue,weeklyNextDue:weeklyNextDue,backupKhataSheetHtml:backupKhataSheetHtml,backupSummarySheetHtml:backupSummarySheetHtml,openBackupCenter:openBackupCenter,markBackupItemDone:markBackupItemDone};
+  collectActivities:collectActivities,renderActivity:renderActivity,setActivity:function(open,date){activityOpen=!!open; if(date)activityDate=date; renderActivity();},setPart:function(p){currentPart=p;renderAll();},toast:toast,bkashSnapshot:bkashSnapshot,bkashApplyData:bkashApplyData,bkashClearData:bkashClearData,bkashHasData:bkashHasData,BKASH_KEYS:BKASH_KEYS,ensureBkashFrame:ensureBkashFrame,fitBkashFrame:fitBkashFrame,bkashZoom:function(){return BKASH_ZOOM;},bkashZoomForWidth:bkashZoomForWidth,weeklyBackupDue:weeklyBackupDue,weeklyNextDue:weeklyNextDue,backupKhataSheetHtml:backupKhataSheetHtml,backupSummarySheetHtml:backupSummarySheetHtml,openBackupCenter:openBackupCenter,markBackupItemDone:markBackupItemDone};
 </script>
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
