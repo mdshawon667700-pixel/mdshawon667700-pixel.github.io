@@ -362,7 +362,7 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
 }
 @page generalSheet{size:A4;margin:8mm}
 .act-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.act-head h2{margin:0}.act-date{color:var(--muted);font-size:13px;white-space:nowrap}
-.act-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.act-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:14px}
 .act-box{border-radius:12px;padding:10px;text-align:center;border:1px solid}
 .act-box .t{font-size:12px;font-weight:700}.act-box .v{font-size:19px;font-weight:800}.act-box .c{font-size:11px;color:#888}
 .act-box.baki{background:#fff3e0;border-color:#ffb74d}.act-box.baki .t{color:#e65100}.act-box.baki .v{color:#bf360c}
@@ -385,7 +385,7 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
 .act-sec.bkash{color:#c2185b}.act-sec.nagad{color:#e65100}.act-sec.flexi{color:#6a1b9a}
 .act-card.bkash{border-left-color:#e91e63}.act-card.nagad{border-left-color:#fb8c00}.act-card.flexi{border-left-color:#8e24aa}
 .act-amt.bkash{color:#c2185b}.act-amt.nagad{color:#e65100}.act-amt.flexi{color:#6a1b9a}
-@media(max-width:520px){.act-box .v{font-size:16px}.act-box{padding:8px 4px}.act-amt{font-size:15px}}
+@media(max-width:520px){.act-sum{grid-template-columns:repeat(2,1fr)}.act-box .v{font-size:16px}.act-box{padding:8px 4px}.act-amt{font-size:15px}}
 </style>
 </head>
 <body>
@@ -3472,14 +3472,22 @@ function collectActivities(date){
 }
 function activityTotals(date){
   var bakiAdded=0,jomaAdded=0,bakiCount=0,jomaCount=0;
+  var bakiRepaid=0,bakiRepaidCount=0,jomaSent=0,jomaSentCount=0,jomaCashback=0,jomaCashbackCount=0;
   (state.khata||[]).forEach(function(k){
     (k.txns||[]).forEach(function(t){
       if(!dateMatch(t.date,date) || t.deletedAt) return;
       if(k.kind==="baki"&&t.type==="given"){ bakiAdded+=n(t.amount); bakiCount++; }
+      if(k.kind==="baki"&&t.type==="repaid"){ bakiRepaid+=n(t.amount); bakiRepaidCount++; }
       if(k.kind==="joma"&&t.type==="deposit"){ jomaAdded+=n(t.amount); jomaCount++; }
+      if(k.kind==="joma"&&t.type==="sent"){ jomaSent+=n(t.amount); jomaSentCount++; }
+      if(k.kind==="joma"&&t.type==="cashback"){ jomaCashback+=n(t.amount); jomaCashbackCount++; }
     });
   });
-  return {bakiAdded:bakiAdded,jomaAdded:jomaAdded,bakiCount:bakiCount,jomaCount:jomaCount};
+  return {bakiAdded:bakiAdded,jomaAdded:jomaAdded,bakiCount:bakiCount,jomaCount:jomaCount,
+    bakiRepaid:bakiRepaid,bakiRepaidCount:bakiRepaidCount,
+    jomaSent:jomaSent,jomaSentCount:jomaSentCount,
+    jomaCashback:jomaCashback,jomaCashbackCount:jomaCashbackCount,
+    jomaOut:jomaSent+jomaCashback,jomaOutCount:jomaSentCount+jomaCashbackCount};
 }
 function activitySheetHtml(){
   var date=activityDate||currentDate||todayStr();
@@ -3496,8 +3504,10 @@ function activitySheetHtml(){
       }).join("")+"</tbody></table>";
   }
   return '<div class="general-print-sheet"><h2>📋 দৈনিক Activity — '+esc(date)+"</h2>"+
-    '<div class="print-meta">বাকি দেওয়া: '+fmt(tot.bakiAdded)+" ("+tot.bakiCount+"টা) · জমা নেওয়া: "+
-    fmt(tot.jomaAdded)+" ("+tot.jomaCount+"টা) · মোট কাজ: "+acts.length+"টা</div>"+
+    '<div class="print-meta">বাকি দেওয়া: '+fmt(tot.bakiAdded)+" ("+tot.bakiCount+"টা) · বাকি পরিশোধ: "+
+    fmt(tot.bakiRepaid)+" ("+tot.bakiRepaidCount+"টা) · জমা নেওয়া: "+fmt(tot.jomaAdded)+" ("+tot.jomaCount+
+    "টা) · জমা Send: "+fmt(tot.jomaSent)+" ("+tot.jomaSentCount+"টা) · জমার Cash ফেরত: "+
+    fmt(tot.jomaCashback)+" ("+tot.jomaCashbackCount+"টা) · মোট কাজ: "+acts.length+"টা</div>"+
     (acts.length? sec("baki","🟠 বাকি")+sec("joma","🔵 জমা")+sec("edit","✏️ Edit / Delete")
       : "<p>এই তারিখে কোনো বাকি/জমা activity নাই।</p>")+"</div>";
 }
@@ -3508,6 +3518,7 @@ function renderActivity(){
   var acts=collectActivities(activityDate);
   var tot=activityTotals(activityDate);
   var bakiAdded=tot.bakiAdded,jomaAdded=tot.jomaAdded,bakiCount=tot.bakiCount,jomaCount=tot.jomaCount;
+  var bakiRepaid=tot.bakiRepaid,bakiRepaidCount=tot.bakiRepaidCount,jomaOut=tot.jomaOut,jomaOutCount=tot.jomaOutCount;
   function actCard(a){
     var meta=[];
     if(activityDate.length===7&&a.date) meta.push(esc(a.date));
@@ -3537,7 +3548,9 @@ function renderActivity(){
     '<button class="btn small primary" id="activityPdfBtn">🖨️ PDF / Print</button></div>'+
     '<div class="act-sum">'+
     '<div class="act-box baki"><div class="t">বাকি দেওয়া</div><div class="v">'+fmt(bakiAdded)+'</div><div class="c">'+bakiCount+'টা</div></div>'+
+    '<div class="act-box total"><div class="t">বাকি পরিশোধ</div><div class="v">'+fmt(bakiRepaid)+'</div><div class="c">'+bakiRepaidCount+'টা</div></div>'+
     '<div class="act-box joma"><div class="t">জমা নেওয়া</div><div class="v">'+fmt(jomaAdded)+'</div><div class="c">'+jomaCount+'টা</div></div>'+
+    '<div class="act-box baki"><div class="t">জমা Send / ফেরত</div><div class="v">'+fmt(jomaOut)+'</div><div class="c">'+jomaOutCount+'টা</div></div>'+
     '<div class="act-box total"><div class="t">মোট কাজ</div><div class="v">'+acts.length+'টা</div><div class="c">'+(isMonth?"এই মাস":(isToday?"আজ":"ওই দিন"))+'</div></div>'+
     '</div>'+
     (acts.length? actSection("baki","🟠 বাকি")+actSection("joma","🔵 জমা")+actSection("edit","✏️ Edit / Delete")
