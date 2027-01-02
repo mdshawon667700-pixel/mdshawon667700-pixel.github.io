@@ -360,6 +360,19 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
   #khataPrint .general-print-sheet th{font-size:9pt}
 }
 @page generalSheet{size:A4;margin:8mm}
+.act-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.act-head h2{margin:0}.act-date{color:var(--muted);font-size:13px;white-space:nowrap}
+.act-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.act-box{border-radius:12px;padding:10px;text-align:center;border:1px solid}
+.act-box .t{font-size:12px;font-weight:700}.act-box .v{font-size:19px;font-weight:800}.act-box .c{font-size:11px;color:#888}
+.act-box.baki{background:#fff3e0;border-color:#ffb74d}.act-box.baki .t{color:#e65100}.act-box.baki .v{color:#bf360c}
+.act-box.joma{background:#e3f2fd;border-color:#64b5f6}.act-box.joma .t{color:#1565c0}.act-box.joma .v{color:#0d47a1}
+.act-box.total{background:#e8f5e9;border-color:#81c784}.act-box.total .t{color:#2e7d32}.act-box.total .v{color:#1b5e20}
+.act-sec{font-weight:800;margin:14px 0 7px}.act-sec.baki{color:#e65100}.act-sec.joma{color:#1565c0}.act-sec.edit{color:#6a1b9a}
+.act-card{background:#fff;border:1px solid var(--line);border-left:5px solid #999;border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.act-card.baki{border-left-color:#fb8c00}.act-card.joma{border-left-color:#1e88e5}.act-card.edit{border-left-color:#8e24aa}
+.act-title{font-weight:700}.act-meta{font-size:12px;color:var(--muted);margin-top:2px;word-break:break-word}
+.act-amt{font-weight:800;font-size:17px;white-space:nowrap}.act-amt.baki{color:#e65100}.act-amt.joma{color:#1565c0}.act-amt.edit{color:#6a1b9a}
+@media(max-width:520px){.act-box .v{font-size:16px}.act-box{padding:8px 4px}.act-amt{font-size:15px}}
 </style>
 </head>
 <body>
@@ -3363,6 +3376,17 @@ function activityLabel(k,t){
   }
   return KHATA_TXN_LABEL[t.type]||t.type;
 }
+function activityShort(k,t){
+  if(k.kind==="joma"){
+    if(t.type==="deposit") return "জমা নেওয়া";
+    if(t.type==="sent") return "জমা Send";
+    if(t.type==="cashback") return "জমার Cash ফেরত";
+  } else {
+    if(t.type==="given") return "বাকি দেওয়া";
+    if(t.type==="repaid") return "বাকি পরিশোধ";
+  }
+  return KHATA_TXN_LABEL[t.type]||t.type;
+}
 function collectActivities(date){
   var out=[];
   (state.khata||[]).forEach(function(k){
@@ -3370,30 +3394,30 @@ function collectActivities(date){
       var base={name:k.name||"—",kind:k.kind,category:(k.kind==="baki"?(k.category||""):""),
         amount:n(t.amount),note:t.note||""};
       if(t.date===date){
-        out.push(Object.assign({},base,{time:t.time||"",label:activityLabel(k,t),
+        out.push(Object.assign({},base,{group:k.kind,short:activityShort(k,t),time:t.time||"",label:activityLabel(k,t),
           operator:t.operator||"",deleted:!!t.deletedAt,sort:(t.time||"")+"1"}));
       }
       txnEdits(t).forEach(function(e){
         if(e.date===date) out.push(Object.assign({},base,{time:e.time||"",
-          label:"✏️ Entry সম্পাদনা",operator:e.by||"",
+          group:"edit",short:"Edit",label:"✏️ Entry সম্পাদনা",operator:e.by||"",
           note:(e.changes||"")+(t.note?" · "+t.note:""),sort:(e.time||"")+"2"}));
       });
       var delDate=t.deletedDate||String(t.deletedAt||"").slice(0,10);
       if(t.deletedAt && delDate===date){
         out.push(Object.assign({},base,{time:String(t.deletedAt).slice(11,16),
-          label:"🗑️ Entry মুছে ফেলা হলো",operator:t.deletedBy||"",
+          group:"edit",short:"Delete",label:"🗑️ Entry মুছে ফেলা হলো",operator:t.deletedBy||"",
           note:"কারণ: "+(t.deleteReason||"—")+(t.note?" · "+t.note:""),
           sort:String(t.deletedAt).slice(11,16)+"3"}));
       }
       if(t.restoredBy){
         var rDate=t.restoredDate||t.date;
         if(rDate===date) out.push(Object.assign({},base,{time:t.restoredTime||"",
-          label:"↩️ মুছে ফেলা Entry ফেরত আনা হলো",operator:t.restoredBy,
+          group:"edit",short:"Restore",label:"↩️ মুছে ফেলা Entry ফেরত আনা হলো",operator:t.restoredBy,
           sort:(t.restoredTime||"")+"4"}));
       }
     });
     (Array.isArray(k.editHistory)?k.editHistory:[]).forEach(function(e){
-      if(e.date===date) out.push({time:e.time||"",label:"✏️ নাম/category সম্পাদনা",
+      if(e.date===date) out.push({group:"edit",short:"নাম/category Edit",time:e.time||"",label:"✏️ নাম/category সম্পাদনা",
         name:k.name||"—",kind:k.kind,category:(k.kind==="baki"?(k.category||""):""),
         amount:null,operator:e.by||"",note:e.changes||"",sort:(e.time||"")+"5"});
     });
@@ -3414,27 +3438,37 @@ function renderActivity(){
       if(k.kind==="joma"&&t.type==="deposit"){ jomaAdded+=n(t.amount); jomaCount++; }
     });
   });
-  var rows=acts.map(function(a,i){
-    return '<div class="rowline"><span>'+(i+1)+'. '+(a.time?esc(a.time)+" · ":"")+
-      a.label+' — <b>'+esc(a.name)+'</b>'+
-      (a.category?' <span class="chip blue">'+esc(a.category)+'</span>':"")+
-      (a.operator?' · 👤 '+esc(a.operator):' · <span class="muted small">operator নাম নাই (আগের entry)</span>')+
-      (a.note?' · <span class="muted">'+esc(a.note)+'</span>':"")+
-      (a.deleted?' · <span class="muted small">(পরে মুছে ফেলা হয়েছে)</span>':"")+
-      '</span><span class="num">'+(a.amount===null?"—":fmt(a.amount))+'</span></div>';
-  }).join("");
-  wrap.innerHTML='<div class="card"><h2>📋 দৈনিক Activity — '+esc(activityDate)+'</h2>'+
-    '<div class="toolbar no-print" style="margin-bottom:10px">'+
+  function actCard(a){
+    var meta=[];
+    if(a.category) meta.push(esc(a.category));
+    meta.push(a.operator?("👤 "+esc(a.operator)):"operator নাম নাই (আগের entry)");
+    if(a.time) meta.push(esc(a.time));
+    if(a.note) meta.push(esc(a.note));
+    if(a.deleted) meta.push("(পরে মুছে ফেলা হয়েছে)");
+    return '<div class="act-card '+a.group+'"><div><div class="act-title">'+esc(a.name)+" — "+esc(a.short||a.label)+'</div>'+
+      '<div class="act-meta">'+meta.join(" · ")+'</div></div>'+
+      '<div class="act-amt '+a.group+'">'+(a.amount===null?"—":fmt(a.amount))+'</div></div>';
+  }
+  function actSection(group,title){
+    var list=acts.filter(function(a){return a.group===group;});
+    if(!list.length) return "";
+    return '<div class="act-sec '+group+'">'+title+'</div>'+list.map(actCard).join("");
+  }
+  var isToday=activityDate===todayStr();
+  wrap.innerHTML='<div class="card"><div class="act-head"><h2>📋 '+(isToday?"আজকের কাজ":"ওই দিনের কাজ")+'</h2><div class="act-date">'+esc(activityDate)+'</div></div>'+
+    '<div class="toolbar no-print" style="margin-bottom:12px">'+
     '<button class="btn small" id="activityPrevBtn">◀ আগের দিন</button>'+
     '<div><label>তারিখ</label><input type="date" id="activityDateInput" value="'+esc(activityDate)+'"></div>'+
     '<button class="btn small" id="activityNextBtn">পরের দিন ▶</button>'+
     '<button class="btn small" id="activityTodayBtn">আজ</button>'+
     '<div class="spacer"></div>'+
     '<button class="btn small" id="activityCloseBtn">✕ বন্ধ করুন</button></div>'+
-    '<div class="rowline"><span>মোট বাকি দেওয়া ('+bakiCount+'টা)</span><span class="num">'+fmt(bakiAdded)+'</span></div>'+
-    '<div class="rowline"><span>মোট জমা নেওয়া ('+jomaCount+'টা)</span><span class="num">'+fmt(jomaAdded)+'</span></div>'+
-    '<div class="rowline"><span>মোট activity</span><span class="num">'+acts.length+'টা</span></div>'+
-    (acts.length? '<div style="margin-top:8px">'+rows+'</div>'
+    '<div class="act-sum">'+
+    '<div class="act-box baki"><div class="t">বাকি দেওয়া</div><div class="v">'+fmt(bakiAdded)+'</div><div class="c">'+bakiCount+'টা</div></div>'+
+    '<div class="act-box joma"><div class="t">জমা নেওয়া</div><div class="v">'+fmt(jomaAdded)+'</div><div class="c">'+jomaCount+'টা</div></div>'+
+    '<div class="act-box total"><div class="t">মোট কাজ</div><div class="v">'+acts.length+'টা</div><div class="c">'+(isToday?"আজ":"ওই দিন")+'</div></div>'+
+    '</div>'+
+    (acts.length? actSection("baki","🟠 বাকি")+actSection("joma","🔵 জমা")+actSection("edit","✏️ Edit / Delete")
       : '<p class="muted" style="margin-top:10px">এই তারিখে কোনো বাকি/জমা activity নাই।</p>')+
     '</div>';
   document.getElementById("activityPrevBtn").addEventListener("click",function(){ activityDate=shiftDate(activityDate,-1); renderActivity(); });
