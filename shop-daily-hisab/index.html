@@ -358,6 +358,7 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
   #khataPrint .general-print-sheet .print-meta{font-size:8.5pt;margin-bottom:4px}
   #khataPrint .general-print-sheet th,#khataPrint .general-print-sheet td{padding:2.5px 4px}
   #khataPrint .general-print-sheet th{font-size:9pt}
+  #khataPrint .general-print-sheet h3{font-size:10.5pt;margin:8px 0 3px}
 }
 @page generalSheet{size:A4;margin:8mm}
 .act-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.act-head h2{margin:0}.act-date{color:var(--muted);font-size:13px;white-space:nowrap}
@@ -537,7 +538,10 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
 
     <!-- 6 REPORT -->
     <section class="part hidden" id="part-report">
-      <div class="card no-print">
+      <!-- Report extras hidden for now (Shawon, 2 Jan 2027): only Daily
+           Activity shows. Set SHOW_REPORT_EXTRAS=true to bring the old
+           daily/monthly report back; data/calculations untouched. -->
+      <div class="card no-print hidden" id="reportExtrasToolbar">
         <div class="toolbar">
           <div><label>মাস বাছুন</label><input type="month" id="monthInput"></div>
           <div class="spacer"></div>
@@ -546,7 +550,7 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
         </div>
       </div>
       <div id="activityBody"></div>
-      <div id="reportBody"></div>
+      <div id="reportBody" class="hidden"></div>
     </section>
 
     <!-- 7 SETTINGS -->
@@ -3364,7 +3368,8 @@ function openGeneralEdit(id){
    data only (person txns, txn.edits, deleted entries, person
    editHistory), so past days show too; no new storage, sync/backup
    unchanged. Everything else in Report stays as it was. */
-var activityOpen=false, activityDate="";
+var SHOW_REPORT_EXTRAS=false; /* true = old daily/monthly report returns */
+var activityOpen=true, activityDate="";
 function activityLabel(k,t){
   if(k.kind==="joma"){
     if(t.type==="deposit") return "💰 জমা নেওয়া হলো";
@@ -3425,19 +3430,44 @@ function collectActivities(date){
   out.sort(function(a,b){ return a.sort<b.sort?-1:a.sort>b.sort?1:0; });
   return out;
 }
+function activityTotals(date){
+  var bakiAdded=0,jomaAdded=0,bakiCount=0,jomaCount=0;
+  (state.khata||[]).forEach(function(k){
+    (k.txns||[]).forEach(function(t){
+      if(t.date!==date || t.deletedAt) return;
+      if(k.kind==="baki"&&t.type==="given"){ bakiAdded+=n(t.amount); bakiCount++; }
+      if(k.kind==="joma"&&t.type==="deposit"){ jomaAdded+=n(t.amount); jomaCount++; }
+    });
+  });
+  return {bakiAdded:bakiAdded,jomaAdded:jomaAdded,bakiCount:bakiCount,jomaCount:jomaCount};
+}
+function activitySheetHtml(){
+  var date=activityDate||currentDate||todayStr();
+  var acts=collectActivities(date), tot=activityTotals(date);
+  function sec(group,title){
+    var list=acts.filter(function(a){return a.group===group;});
+    if(!list.length) return "";
+    return "<h3>"+title+"</h3><table><thead><tr><th>সময়</th><th>নাম</th><th>কাজ</th><th>Category</th><th>কে করলো</th><th>Note / কারণ</th><th class=\"num\">টাকা</th></tr></thead><tbody>"+
+      list.map(function(a){
+        return "<tr><td>"+esc(a.time||"—")+"</td><td>"+esc(a.name)+"</td><td>"+esc(a.short||a.label)+
+          (a.deleted?" (পরে মুছে ফেলা হয়েছে)":"")+"</td><td>"+esc(a.category||"—")+"</td><td>"+
+          esc(a.operator||"—")+"</td><td>"+esc(a.note||"—")+'</td><td class="num">'+
+          (a.amount===null?"—":fmt(a.amount))+"</td></tr>";
+      }).join("")+"</tbody></table>";
+  }
+  return '<div class="general-print-sheet"><h2>📋 দৈনিক Activity — '+esc(date)+"</h2>"+
+    '<div class="print-meta">বাকি দেওয়া: '+fmt(tot.bakiAdded)+" ("+tot.bakiCount+"টা) · জমা নেওয়া: "+
+    fmt(tot.jomaAdded)+" ("+tot.jomaCount+"টা) · মোট কাজ: "+acts.length+"টা</div>"+
+    (acts.length? sec("baki","🟠 বাকি")+sec("joma","🔵 জমা")+sec("edit","✏️ Edit / Delete")
+      : "<p>এই তারিখে কোনো বাকি/জমা activity নাই।</p>")+"</div>";
+}
 function renderActivity(){
   var wrap=document.getElementById("activityBody"); if(!wrap) return;
   if(!activityOpen){ wrap.innerHTML=""; return; }
   if(!activityDate) activityDate=currentDate||todayStr();
   var acts=collectActivities(activityDate);
-  var bakiAdded=0,jomaAdded=0,bakiCount=0,jomaCount=0;
-  (state.khata||[]).forEach(function(k){
-    (k.txns||[]).forEach(function(t){
-      if(t.date!==activityDate || t.deletedAt) return;
-      if(k.kind==="baki"&&t.type==="given"){ bakiAdded+=n(t.amount); bakiCount++; }
-      if(k.kind==="joma"&&t.type==="deposit"){ jomaAdded+=n(t.amount); jomaCount++; }
-    });
-  });
+  var tot=activityTotals(activityDate);
+  var bakiAdded=tot.bakiAdded,jomaAdded=tot.jomaAdded,bakiCount=tot.bakiCount,jomaCount=tot.jomaCount;
   function actCard(a){
     var meta=[];
     if(a.category) meta.push(esc(a.category));
@@ -3462,7 +3492,7 @@ function renderActivity(){
     '<button class="btn small" id="activityNextBtn">পরের দিন ▶</button>'+
     '<button class="btn small" id="activityTodayBtn">আজ</button>'+
     '<div class="spacer"></div>'+
-    '<button class="btn small" id="activityCloseBtn">✕ বন্ধ করুন</button></div>'+
+    '<button class="btn small primary" id="activityPdfBtn">🖨️ PDF / Print</button></div>'+
     '<div class="act-sum">'+
     '<div class="act-box baki"><div class="t">বাকি দেওয়া</div><div class="v">'+fmt(bakiAdded)+'</div><div class="c">'+bakiCount+'টা</div></div>'+
     '<div class="act-box joma"><div class="t">জমা নেওয়া</div><div class="v">'+fmt(jomaAdded)+'</div><div class="c">'+jomaCount+'টা</div></div>'+
@@ -3474,10 +3504,21 @@ function renderActivity(){
   document.getElementById("activityPrevBtn").addEventListener("click",function(){ activityDate=shiftDate(activityDate,-1); renderActivity(); });
   document.getElementById("activityNextBtn").addEventListener("click",function(){ activityDate=shiftDate(activityDate,1); renderActivity(); });
   document.getElementById("activityTodayBtn").addEventListener("click",function(){ activityDate=todayStr(); renderActivity(); });
-  document.getElementById("activityCloseBtn").addEventListener("click",function(){ activityOpen=false; renderActivity(); });
+  document.getElementById("activityPdfBtn").addEventListener("click",function(){
+    document.getElementById("khataPrint").innerHTML=activitySheetHtml();
+    document.body.classList.remove("printing-report");
+    document.body.classList.add("printing-khata");
+    window.print();
+  });
   document.getElementById("activityDateInput").addEventListener("change",function(e){ if(e.target.value){ activityDate=e.target.value; renderActivity(); } });
 }
 function renderReport(){
+  if(!SHOW_REPORT_EXTRAS){
+    var rb=document.getElementById("reportBody"); if(rb) rb.innerHTML="";
+    activityOpen=true;
+    renderActivity();
+    return;
+  }
   var m=document.getElementById("monthInput").value || monthOf(currentDate);
   var net=companyDayNetCash(currentDate), d=day(currentDate,false), exp=cashExpected(currentDate), bk=bakiDayNet(currentDate);
   var bt=bakiTotals(function(b){return b.date===currentDate;});
@@ -3606,7 +3647,7 @@ document.getElementById("nextDayBtn").addEventListener("click",function(){ curre
 document.getElementById("todayBtn").addEventListener("click",function(){ currentDate=todayStr(); cashDraft=null; closingOpen=false; renderAll(); });
 document.getElementById("monthInput").addEventListener("change",renderReport);
 document.getElementById("activityBtn").addEventListener("click",function(){
-  activityOpen=!activityOpen;
+  activityOpen=true;
   if(activityOpen && !activityDate) activityDate=currentDate||todayStr();
   renderActivity();
   if(activityOpen){ var el=document.getElementById("activityBody"); if(el&&el.scrollIntoView) el.scrollIntoView({behavior:"smooth",block:"start"}); }
@@ -4181,7 +4222,7 @@ window.SDH={getState:function(){return state;},
   companyPos:companyPos,openingPos:openingPos,companyDayNetCash:companyDayNetCash,bakiDayNet:bakiDayNet,sendGross:sendGross,cardGross:cardGross,migrate:migrate,
   cashExpected:cashExpected,bakiBalances:bakiBalances,khataBalance:khataBalance,khataDayNet:khataDayNet,khataOutstanding:khataOutstanding,bakiOutstandingSplit:bakiOutstandingSplit,isBkashNagadCategory:isBkashNagadCategory,bakiTotals:bakiTotals,khataSerialList:khataSerialList,personCard:personCard,personRowMeta:personRowMeta,khataSheetHtml:khataSheetHtml,refreshArchived:refreshArchived,khataLiveTxns:khataLiveTxns,khataDeletedList:khataDeletedList,khataTotals:khataTotals,
   setDate:function(d){currentDate=d;renderAll();},renderAll:renderAll,generalEntries:generalEntries,generalRecalcList:generalRecalcList,renderGeneral:renderGeneral,isGeneralMonthClosed:isGeneralMonthClosed,generalSheetHtml:generalSheetHtml,generalFilteredEntries:generalFilteredEntries,setGeneralFilter:function(m){genFilterMonth=m;renderGeneral();},
-  collectActivities:collectActivities,renderActivity:renderActivity,setActivity:function(open,date){activityOpen=!!open; if(date)activityDate=date; renderActivity();},setPart:function(p){currentPart=p;renderAll();},toast:toast,bkashSnapshot:bkashSnapshot,bkashApplyData:bkashApplyData,bkashClearData:bkashClearData,bkashHasData:bkashHasData,BKASH_KEYS:BKASH_KEYS,ensureBkashFrame:ensureBkashFrame,fitBkashFrame:fitBkashFrame,bkashZoom:function(){return BKASH_ZOOM;},bkashZoomForWidth:bkashZoomForWidth,weeklyBackupDue:weeklyBackupDue,weeklyNextDue:weeklyNextDue,backupKhataSheetHtml:backupKhataSheetHtml,backupSummarySheetHtml:backupSummarySheetHtml,openBackupCenter:openBackupCenter,markBackupItemDone:markBackupItemDone};
+  collectActivities:collectActivities,renderActivity:renderActivity,activitySheetHtml:activitySheetHtml,activityTotals:activityTotals,SHOW_REPORT_EXTRAS:SHOW_REPORT_EXTRAS,setActivity:function(open,date){activityOpen=!!open; if(date)activityDate=date; renderActivity();},setPart:function(p){currentPart=p;renderAll();},toast:toast,bkashSnapshot:bkashSnapshot,bkashApplyData:bkashApplyData,bkashClearData:bkashClearData,bkashHasData:bkashHasData,BKASH_KEYS:BKASH_KEYS,ensureBkashFrame:ensureBkashFrame,fitBkashFrame:fitBkashFrame,bkashZoom:function(){return BKASH_ZOOM;},bkashZoomForWidth:bkashZoomForWidth,weeklyBackupDue:weeklyBackupDue,weeklyNextDue:weeklyNextDue,backupKhataSheetHtml:backupKhataSheetHtml,backupSummarySheetHtml:backupSummarySheetHtml,openBackupCenter:openBackupCenter,markBackupItemDone:markBackupItemDone};
 </script>
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
