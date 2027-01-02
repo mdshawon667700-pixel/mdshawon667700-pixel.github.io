@@ -2611,7 +2611,7 @@ function coSaveCompany(cid){
 
 var khataKind="joma", khataView="current", khataForm=null, khataExpanded={}; /* view: current|archive|deleted; form mode: new|txn|txnedit|personedit|delete|filter */
 /* Joma and Baki search/filter state are completely separate */
-var khataState={joma:{query:"",from:"",to:"",category:""},baki:{query:"",from:"",to:"",category:""}};
+var khataState={joma:{query:"",from:"",to:"",categories:[]},baki:{query:"",from:"",to:"",categories:[]}};
 function khataF(kind){ return khataState[kind||khataKind]; }
 function khataFilterRange(kind){
   var f=khataF(kind);
@@ -2625,10 +2625,13 @@ function khataTxnInFilter(t,kind){
 }
 function khataFilteredTxns(k){ return khataLiveTxns(k).filter(function(t){return khataTxnInFilter(t,k.kind);}); }
 function khataFilteredDeletedTxns(k){ return khataDeletedTxns(k).filter(function(t){return khataTxnInFilter(t,k.kind);}); }
-function khataCategoryOk(k){ var f=khataF(k.kind); return !(k.kind==="baki" && f.category) || (k.category||"")===f.category; }
+/* Multi-category filter (Shawon, 2 Jan 2027): 2/3 or more categories
+   together; entry matching ANY selected category shows; none = all. */
+function khataFilterCats(kind){ var f=khataF(kind); if(!Array.isArray(f.categories)) f.categories=f.category?[f.category]:[]; return f.categories; }
+function khataCategoryOk(k){ var cats=khataFilterCats(k.kind); return !(k.kind==="baki" && cats.length) || cats.indexOf(k.category||"")>=0; }
 function khataPersonInFilter(k){ return khataCategoryOk(k) && (!khataFilterRange(k.kind) || khataFilteredTxns(k).length>0); }
-function khataFilterActive(kind){ kind=kind||khataKind; return !!(khataFilterRange(kind) || (kind==="baki" && khataF(kind).category)); }
-function khataClearFilter(kind){ var f=khataF(kind); f.from=""; f.to=""; f.category=""; }
+function khataFilterActive(kind){ kind=kind||khataKind; return !!(khataFilterRange(kind) || (kind==="baki" && khataFilterCats(kind).length)); }
+function khataClearFilter(kind){ var f=khataF(kind); f.from=""; f.to=""; f.categories=[]; }
 var BAKI_DEFAULT_CATEGORIES=["Cash Money Transfer","বিকাশ / নগদ","Others"];
 /* Custom category shows only while it has an active (non-archived) baki entry.
    Once all its entries are archived it hides from dropdowns/filter until Shawon
@@ -2645,7 +2648,7 @@ function khataFilterTotals(kind,view){
   var r=khataFilterRange(kind), count=0, inn=0, out=0, people=0, bal=0;
   (state.khata||[]).forEach(function(k){
     if(k.kind!==kind) return;
-    if(kind==="baki" && khataF(kind).category && (k.category||"")!==khataF(kind).category) return;
+    if(kind==="baki" && khataFilterCats(kind).length && khataFilterCats(kind).indexOf(k.category||"")<0) return;
     if(view==="deleted"){
       var dtx=khataFilteredDeletedTxns(k); if(dtx.length) people++;
       dtx.forEach(function(t){ count++;
@@ -2818,9 +2821,11 @@ function renderKhataForm(){
       '<div><label>তারিখ থেকে</label><input type="date" id="khFilterFrom" value="'+esc(khataF().from)+'"></div>'+
       '<div><label>তারিখ পর্যন্ত (একদিনের জন্য খালি রাখুন বা একই তারিখ দিন)</label><input type="date" id="khFilterTo" value="'+esc(khataF().to)+'"></div>'+
       (khataKind==="baki"
-        ? '<div><label>Category</label><select id="khFilterCategory"><option value="">সব category</option>'+
-          khataAllCategories().map(function(c){return '<option value="'+esc(c)+'"'+(c===khataF().category?" selected":"")+'>'+esc(c)+'</option>';}).join("")+
-          '</select></div>'
+        ? '<div><label>Category — একসাথে ২/৩টা বা বেশি বাছা যাবে (কিছু না বাছলে সব)</label>'+
+          khataAllCategories().map(function(c){
+            var cnt=(state.khata||[]).filter(function(k){return k.kind==="baki" && (k.category||"")===c && khataLiveTxns(k).length;}).length;
+            return '<label style="display:flex;align-items:center;gap:10px;font-weight:600;padding:8px 4px"><input type="checkbox" class="khFilterCat" value="'+esc(c)+'"'+(khataFilterCats().indexOf(c)>=0?" checked":"")+' style="width:22px;height:22px"> '+esc(c)+' <span class="muted">('+cnt+' জন)</span></label>';
+          }).join("")+'</div>'
         : "")+
       '</div>',"filter","Filter করুন",false,
       '<button class="btn" id="khFilterClearBtn" style="margin-top:12px">✕ Filter মুছুন (সব দেখান)</button>');
@@ -2906,8 +2911,7 @@ function bindKhataForm(){
     if(mode==="filter"){
       khataF().from=document.getElementById("khFilterFrom").value;
       khataF().to=document.getElementById("khFilterTo").value;
-      var fc=document.getElementById("khFilterCategory");
-      khataF().category=fc?fc.value:"";
+      khataF().categories=Array.prototype.map.call(document.querySelectorAll(".khFilterCat:checked"),function(el){return el.value;});
       khataForm=null; renderBaki(); return;
     }
     var operator=readOperator(); if(!operator) return;
@@ -3149,10 +3153,10 @@ function renderBaki(){
   var fbtn=document.getElementById("khataFilterBtn");
   var flabel="📅 Filter";
   if(fr) flabel="📅 "+fr.from+(fr.to!==fr.from?" → "+fr.to:"");
-  if(khataKind==="baki" && khataF().category) flabel+=(fr?" · ":"📅 ")+khataF().category;
+  if(khataKind==="baki" && khataFilterCats().length) flabel+=(fr?" · ":"📅 ")+khataFilterCats().join(" + ");
   fbtn.textContent=flabel;
   document.getElementById("khataFilterSummary").textContent = khataFilterActive()
-    ? ft.count+" entry · "+ft.people+" জন · ঢুকেছে "+fmt(ft.inn)+" · বের/ফেরত "+fmt(ft.out)+" · নেট "+fmt(ft.net)+(khataKind==="baki"&&khataF().category?" · এই category-তে মোট বাকি "+fmt(ft.bal):"")
+    ? ft.count+" entry · "+ft.people+" জন · ঢুকেছে "+fmt(ft.inn)+" · বের/ফেরত "+fmt(ft.out)+" · নেট "+fmt(ft.net)+(khataKind==="baki"&&khataFilterCats().length?" · এই category-গুলোতে মোট বাকি "+fmt(ft.bal):"")
     : "";
   var wrap=document.getElementById("khataList");
   if(khataView==="deleted"){
@@ -3187,7 +3191,7 @@ function khataSheetHtml(kind){
     var dtitle=kind==="joma"?"জমার Deleted খাতা — মুছে ফেলা entry":"বাকির Deleted খাতা — মুছে ফেলা entry";
     var dfilt=[];
     if(fr) dfilt.push("তারিখ: "+fr.from+(fr.to!==fr.from?" → "+fr.to:""));
-    if(kind==="baki"&&f.category) dfilt.push("Category: "+f.category);
+    if(kind==="baki"&&khataFilterCats(kind).length) dfilt.push("Category: "+khataFilterCats(kind).join(" + "));
     if(f.query&&f.query.trim()) dfilt.push("Search: "+f.query.trim());
     var dhead='<h2>🏪 IBA5 · '+dtitle+'</h2><p class="print-meta">তারিখ: '+todayStr()+
       ' · Deleted · '+groups.length+' জন · '+dcount+' entry'+
@@ -3223,7 +3227,7 @@ function khataSheetHtml(kind){
     (kind==="baki"?" · বাকি পাওনা (Main Cash) "+fmt(mainBal)+" · বিকাশ/নগদ বাকি পাওনা (আলাদা box) "+fmt(bkashBal):"");
   var filt=[];
   if(fr) filt.push("তারিখ: "+fr.from+(fr.to!==fr.from?" → "+fr.to:""));
-  if(kind==="baki"&&f.category) filt.push("Category: "+f.category);
+  if(kind==="baki"&&khataFilterCats(kind).length) filt.push("Category: "+khataFilterCats(kind).join(" + "));
   if(f.query&&f.query.trim()) filt.push("Search: "+f.query.trim());
   var head='<h2>🏪 IBA5 · '+title+'</h2><p class="print-meta">'+esc(meta)+
     (filt.length?'<br><b>Filter: '+esc(filt.join(" · "))+'</b>':"")+'</p>';
@@ -4322,7 +4326,7 @@ function resetKhataOnly(operator){
   state.khata=[]; state.baki=[];
   state.bakiCategories=["Cash Money Transfer","বিকাশ / নগদ","Others"];
   khataExpanded={}; khataForm=null; khataView="current";
-  khataState={joma:{query:"",from:"",to:"",category:""},baki:{query:"",from:"",to:"",category:""}};
+  khataState={joma:{query:"",from:"",to:"",categories:[]},baki:{query:"",from:"",to:"",categories:[]}};
   var qs=document.getElementById("khataSearch"); if(qs) qs.value="";
   audit("khata-reset","শুধু দেনা/পাওনা reset — 👤 "+operator);
   save(); renderAll();
