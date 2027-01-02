@@ -332,23 +332,31 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
   .gen-datehead .gen-daily{display:block;text-align:right}
 }
 
-/* Dashboard (2027-01-02): charts/figures only, minimal labels */
+/* Dashboard (2027-01-02 v2): clear labelled cards, Shawon-approved sample */
 .dash-toggle{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
 .dash-toggle .btn{flex:1;min-width:110px;padding:12px;font-size:16px;font-weight:800}
 .dash-toggle .btn.on{background:#2563eb;color:#fff;border-color:#2563eb}
 .dash-toggle input{padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit}
-.dash-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.dash-card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:16px;cursor:pointer;min-width:0}
+.dash-sec{font-weight:800;font-size:16px;margin:14px 0 8px}
+.dash-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dash-card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:14px;cursor:pointer;min-width:0}
 .dash-card:hover{border-color:#93c5fd}
-.dash-big{font-size:30px;font-weight:900;line-height:1.1;overflow-wrap:anywhere}
-.dash-lab{font-size:12px;font-weight:800;letter-spacing:.4px}
-.dash-sub{font-size:13px;color:var(--muted);margin-top:6px}
-.dash-bar{height:14px;border-radius:7px;background:#eef2f7;overflow:hidden;margin:10px 0}
-.dash-bar>div{height:100%;border-radius:7px}
+.dash-pos{background:#eff6ff;border-color:#bfdbfe;color:#172554}
+.dash-cash{background:#f0fdf4;border-color:#bbf7d0;color:#052e16}
+.dash-baki{background:#fff7ed;border-color:#fed7aa;color:#431407}
+.dash-joma{background:#eff6ff;border-color:#bfdbfe;color:#172554}
+.dash-big{font-size:28px;font-weight:900;line-height:1.15;margin:4px 0;overflow-wrap:anywhere}
+.dash-lab{font-size:15px;font-weight:800}
+.dash-sub{font-size:13px;margin-top:6px;line-height:1.7}
+.dash-bar{height:12px;border-radius:6px;background:#e5e7eb;overflow:hidden;margin:8px 0 4px}
+.dash-bar>div{height:100%;border-radius:6px}
 .dash-wide{grid-column:1/-1}
 .dash-due{color:#dc2626;font-weight:900}
-.dash-row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px;margin-top:8px}
-@media(max-width:700px){.dash-grid{grid-template-columns:1fr}.dash-big{font-size:26px}}
+.dash-row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px;margin-top:10px}
+.dash-prov{font-size:14px;margin-top:10px}
+.dash-prov .dash-bar{height:10px;margin:4px 0 0}
+@media(max-width:700px){.dash-grid{grid-template-columns:1fr 1fr}.dash-big{font-size:22px}.dash-card{padding:11px}}
+@media(max-width:420px){.dash-big{font-size:19px}.dash-lab{font-size:13px}.dash-sub{font-size:12px}}
 .wk-row{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;flex-wrap:wrap}
 .wk-row .wk-label{font-weight:700;min-width:0}
 .wk-row .wk-sub{display:block;font-size:13px;color:var(--muted);font-weight:500}
@@ -3867,27 +3875,18 @@ function renderDashboard(){
   var wrap=document.getElementById("dashboardBody"); if(!wrap) return;
   if(currentPart!=="dashboard"){ return; }
   var d=dashData(dashPeriod()), g=d.gen, act=d.act;
-  var C=276.46, posFrac=g.total>0?g.pos/g.total:0;
-  var donut='<svg width="132" height="132" viewBox="0 0 110 110" role="img">'+
-    '<circle cx="55" cy="55" r="44" fill="none" stroke="#e5e7eb" stroke-width="16"/>'+
-    (g.total>0?'<circle cx="55" cy="55" r="44" fill="none" stroke="#16a34a" stroke-width="16" stroke-dasharray="'+(C*(1-posFrac)).toFixed(1)+' '+C+'" transform="rotate(-90 55 55)"/>'+
-    '<circle cx="55" cy="55" r="44" fill="none" stroke="#2563eb" stroke-width="16" stroke-dasharray="'+(C*posFrac).toFixed(1)+' '+C+'" transform="rotate(-90 55 55)"/>':"")+
-    '<text x="55" y="52" text-anchor="middle" font-size="15" font-weight="800">'+esc(fmt(g.total))+'</text>'+
-    '<text x="55" y="68" text-anchor="middle" font-size="9" fill="#888">POS · CASH</text></svg>';
+  var isMonth=dashMode==="month";
+  var per=isMonth?"এই মাসে":"আজ";
   function bar(pct,color){ return '<div class="dash-bar"><div style="width:'+Math.max(0,Math.min(100,pct))+'%;background:'+color+'"></div></div>'; }
-  var bakiBar=d.bakiOut>0?Math.min(100,(act.bakiAdded+act.bakiRepaid)/Math.max(1,d.bakiOut)*100):0;
-  var jomaBar=d.jomaOut>0?Math.min(100,(act.jomaAdded+act.jomaOut)/Math.max(1,d.jomaOut)*100):0;
-  var prov=[["bkash","BKASH","#db2777","#f9a8d4"],["nagad","NAGAD","#ea580c","#fdba74"],["flexi","FLEXI","#7c3aed","#c4b5fd"]];
+  var posPct=g.total>0?Math.round(g.pos/g.total*100):0;
+  var cashPct=g.total>0?100-posPct:0;
+  var prov=[["bkash","বিকাশ","#db2777"],["nagad","নগদ","#ea580c"],["flexi","ফ্লেক্সি","#7c3aed"]];
   var maxCount=Math.max(1,prov.reduce(function(m,p){return Math.max(m,d.bk.byProvider[p[0]].count);},0));
-  var maxDue=Math.max(1,prov.reduce(function(m,p){return Math.max(m,d.due[p[0]]);},0));
-  var bars=prov.map(function(p,i){
-    var bp=d.bk.byProvider[p[0]], x=20+i*108;
-    var h1=Math.round(bp.count/maxCount*66), h2=Math.round(d.due[p[0]]/maxDue*66);
-    return '<rect x="'+x+'" y="'+(94-h1)+'" width="34" height="'+h1+'" rx="6" fill="'+p[2]+'"/>'+
-      '<rect x="'+(x+42)+'" y="'+(94-h2)+'" width="34" height="'+h2+'" rx="6" fill="'+p[3]+'"/>'+
-      '<text x="'+(x+17)+'" y="'+(86-h1)+'" text-anchor="middle" font-size="13" font-weight="800">'+bp.count+'</text>'+
-      '<text x="'+(x+59)+'" y="'+(86-h2)+'" text-anchor="middle" font-size="11" font-weight="800" fill="#dc2626">'+esc(fmt(d.due[p[0]]))+'</text>'+
-      '<text x="'+(x+38)+'" y="112" text-anchor="middle" font-size="10" font-weight="700">'+p[1]+'</text>';
+  var provHtml=prov.map(function(p){
+    var bp=d.bk.byProvider[p[0]];
+    return '<div class="dash-prov"><span style="color:'+p[2]+'">■</span> <b>'+p[1]+'</b> — '+bp.count+'টা · '+esc(bkBdt(bp.bdt))+
+      ' · Due <span class="dash-due">'+esc(fmt(d.due[p[0]]))+'</span>'+
+      bar(bp.count/maxCount*100,p[2])+'</div>';
   }).join("");
   var lineSvg;
   if(d.line.length){
@@ -3895,35 +3894,46 @@ function renderDashboard(){
     var mn=Math.min.apply(null,vals.concat([0])), mx=Math.max.apply(null,vals.concat([1]));
     var pts=d.line.map(function(x,i){
       var px=d.line.length===1?160:(i/(d.line.length-1)*320);
-      var py=70-((x.daily-mn)/Math.max(1,mx-mn)*58);
+      var py=62-((x.daily-mn)/Math.max(1,mx-mn)*50);
       return px.toFixed(1)+","+py.toFixed(1); }).join(" ");
-    lineSvg='<svg width="100%" height="82" viewBox="0 0 320 82" preserveAspectRatio="none">'+
-      '<polygon points="'+pts+' 320,82 0,82" fill="#16a34a" opacity="0.15"/>'+
+    lineSvg='<svg width="100%" height="74" viewBox="0 0 320 74" preserveAspectRatio="none">'+
+      '<polygon points="'+pts+' 320,74 0,74" fill="#16a34a" opacity="0.15"/>'+
       '<polyline points="'+pts+'" fill="none" stroke="#16a34a" stroke-width="3"/></svg>';
-  } else lineSvg='<svg width="100%" height="82" viewBox="0 0 320 82"><line x1="0" y1="70" x2="320" y2="70" stroke="#d1d5db" stroke-width="3"/></svg>';
+  } else lineSvg='<svg width="100%" height="74" viewBox="0 0 320 74"><line x1="0" y1="62" x2="320" y2="62" stroke="#d1d5db" stroke-width="3"/></svg>';
   wrap.innerHTML=
     '<div class="dash-toggle no-print">'+
-      '<button type="button" class="btn'+(dashMode==="day"?" on":"")+'" id="dashDayBtn">📅 DIN</button>'+
-      '<button type="button" class="btn'+(dashMode==="month"?" on":"")+'" id="dashMonthBtn">🗓️ MASH</button>'+
-      (dashMode==="day"
-        ? '<input type="date" id="dashDateInput" value="'+esc(dashPeriod())+'">'
-        : '<input type="month" id="dashMonthInput" value="'+esc(dashPeriod())+'">')+
+      '<button type="button" class="btn'+(!isMonth?" on":"")+'" id="dashDayBtn">আজকের দিন</button>'+
+      '<button type="button" class="btn'+(isMonth?" on":"")+'" id="dashMonthBtn">এই মাস</button>'+
+      (isMonth
+        ? '<input type="month" id="dashMonthInput" value="'+esc(dashPeriod())+'">'
+        : '<input type="date" id="dashDateInput" value="'+esc(dashPeriod())+'">')+
     '</div>'+
+    '<div class="dash-sec">💶 General — '+(isMonth?"মাসের বিক্রি":"আজকের বিক্রি")+' · মোট '+esc(fmt(g.total))+'</div>'+
     '<div class="dash-grid">'+
-      '<div class="dash-card" data-goto="general" style="text-align:center">'+donut+
-        '<div class="dash-sub"><span style="color:#2563eb">●</span> POS '+esc(fmt(g.pos))+' &nbsp;<span style="color:#16a34a">●</span> CASH '+esc(fmt(g.cash))+'</div>'+
-        '<div class="dash-row"><span>💸 '+esc(fmt(g.cost))+'</span><span>💶 '+esc(fmt(g.daily))+'</span></div></div>'+
-      '<div class="dash-card" data-goto="baki">'+
-        '<div class="dash-lab" style="color:#ea580c">🟠 BAKI</div><div class="dash-big">'+esc(fmt(d.bakiOut))+'</div>'+bar(bakiBar,"#ea580c")+
-        '<div class="dash-sub">👥 '+d.bakiPeople+' · ▲ '+esc(fmt(act.bakiAdded))+' · ▼ '+esc(fmt(act.bakiRepaid))+'</div>'+
-        '<div class="dash-lab" style="color:#2563eb;margin-top:14px">🔵 JOMA</div><div class="dash-big">'+esc(fmt(d.jomaOut))+'</div>'+bar(jomaBar,"#2563eb")+
-        '<div class="dash-sub">👥 '+d.jomaPeople+' · ▲ '+esc(fmt(act.jomaAdded))+' · ▼ '+esc(fmt(act.jomaOut))+'</div></div>'+
+      '<div class="dash-card dash-pos" data-goto="general"><div class="dash-lab">💳 POS (কার্ড)</div>'+
+        '<div class="dash-big">'+esc(fmt(g.pos))+'</div>'+bar(posPct,"#2563eb")+
+        '<div class="dash-sub">মোটের '+posPct+'%</div></div>'+
+      '<div class="dash-card dash-cash" data-goto="general"><div class="dash-lab">💵 Cash (নগদ)</div>'+
+        '<div class="dash-big">'+esc(fmt(g.cash))+'</div>'+bar(cashPct,"#16a34a")+
+        '<div class="dash-sub">মোটের '+cashPct+'%</div></div>'+
+      '<div class="dash-card" data-goto="general"><div class="dash-lab">💸 খরচ (Cost)</div>'+
+        '<div class="dash-big">'+esc(fmt(g.cost))+'</div></div>'+
+      '<div class="dash-card" data-goto="general"><div class="dash-lab">💶 Daily Cash</div>'+
+        '<div class="dash-big">'+esc(fmt(g.daily))+'</div></div>'+
+      '<div class="dash-card dash-baki" data-goto="baki"><div class="dash-lab">🟠 বাকি (পাওনা)</div>'+
+        '<div class="dash-big">'+esc(fmt(d.bakiOut))+'</div>'+
+        '<div class="dash-sub">👥 '+d.bakiPeople+' জন<br>'+per+' দিলাম '+esc(fmt(act.bakiAdded))+'<br>'+per+' পেলাম '+esc(fmt(act.bakiRepaid))+'</div></div>'+
+      '<div class="dash-card dash-joma" data-goto="baki"><div class="dash-lab">🔵 জমা (রাখা টাকা)</div>'+
+        '<div class="dash-big">'+esc(fmt(d.jomaOut))+'</div>'+
+        '<div class="dash-sub">👥 '+d.jomaPeople+' জন<br>'+per+' নিলাম '+esc(fmt(act.jomaAdded))+'<br>'+per+' পাঠালাম '+esc(fmt(act.jomaOut))+'</div></div>'+
       '<div class="dash-card dash-wide" data-goto="bkash">'+
-        '<svg width="100%" height="118" viewBox="0 0 330 118">'+bars+'</svg>'+
-        '<div class="dash-row"><span>📱 '+d.bk.count+' · '+esc(bkBdt(d.bk.bdt))+'</span><span>💰 '+esc(fmt(d.bk.charge))+'</span>'+
-        '<span class="dash-due">DUE '+esc(fmt(d.dueTotal))+'</span></div></div>'+
-      '<div class="dash-card dash-wide" data-goto="general">'+lineSvg+
-        '<div class="dash-row"><span>📈 '+esc(d.month)+'</span><span>💶 '+esc(fmt(g.daily))+'</span><span>🧾 '+g.count+'</span></div></div>'+
+        '<div class="dash-lab">📱 বিকাশ / নগদ / ফ্লেক্সি</div>'+provHtml+
+        '<div class="dash-row"><span>মোট '+d.bk.count+'টা · '+esc(bkBdt(d.bk.bdt))+'</span>'+
+        '<span>চার্জ '+esc(fmt(d.bk.charge))+'</span>'+
+        '<span class="dash-due">মোট Due '+esc(fmt(d.dueTotal))+'</span></div></div>'+
+      '<div class="dash-card dash-wide" data-goto="general">'+
+        '<div class="dash-lab">📈 মাসের Daily Cash — '+esc(d.month)+'</div>'+lineSvg+
+        '<div class="dash-row"><span>💶 Daily Cash '+esc(fmt(g.daily))+'</span><span>🧾 '+g.count+'টা entry</span></div></div>'+
     '</div>';
   document.getElementById("dashDayBtn").addEventListener("click",function(){ dashMode="day"; renderDashboard(); });
   document.getElementById("dashMonthBtn").addEventListener("click",function(){ dashMode="month"; renderDashboard(); });
