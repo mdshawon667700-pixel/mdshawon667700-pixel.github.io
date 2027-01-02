@@ -331,6 +331,24 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
   .gen-datehead .num,.gen-datehead .gen-reason-cell{display:none}
   .gen-datehead .gen-daily{display:block;text-align:right}
 }
+
+/* Dashboard (2027-01-02): charts/figures only, minimal labels */
+.dash-toggle{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.dash-toggle .btn{flex:1;min-width:110px;padding:12px;font-size:16px;font-weight:800}
+.dash-toggle .btn.on{background:#2563eb;color:#fff;border-color:#2563eb}
+.dash-toggle input{padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit}
+.dash-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dash-card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:16px;cursor:pointer;min-width:0}
+.dash-card:hover{border-color:#93c5fd}
+.dash-big{font-size:30px;font-weight:900;line-height:1.1;overflow-wrap:anywhere}
+.dash-lab{font-size:12px;font-weight:800;letter-spacing:.4px}
+.dash-sub{font-size:13px;color:var(--muted);margin-top:6px}
+.dash-bar{height:14px;border-radius:7px;background:#eef2f7;overflow:hidden;margin:10px 0}
+.dash-bar>div{height:100%;border-radius:7px}
+.dash-wide{grid-column:1/-1}
+.dash-due{color:#dc2626;font-weight:900}
+.dash-row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px;margin-top:8px}
+@media(max-width:700px){.dash-grid{grid-template-columns:1fr}.dash-big{font-size:26px}}
 .wk-row{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;flex-wrap:wrap}
 .wk-row .wk-label{font-weight:700;min-width:0}
 .wk-row .wk-sub{display:block;font-size:13px;color:var(--muted);font-weight:500}
@@ -418,6 +436,7 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
       <div class="brand">🏪 IBA5<small>Shop Daily Hisab · দোকানের দৈনিক হিসাব</small></div>
       <button type="button" class="menu-toggle" id="menuToggleBtn" title="Menu লুকান" aria-label="Menu লুকান" aria-expanded="true">⋮</button>
     </div>
+    <button class="navbtn" data-part="dashboard"><span class="nav-ic">📊</span><span class="nav-label">১ · Dashboard</span></button>
     <button class="navbtn" data-part="cash"><span class="nav-ic">💶</span><span class="nav-label">১ · ক্যাশ হিসাব</span></button>
     <button class="navbtn" data-part="company"><span class="nav-ic">🏢</span><span class="nav-label">২ · কোম্পানি ক্রেডিট</span></button>
     <button class="navbtn" data-part="baki"><span class="nav-ic">📒</span><span class="nav-label">৩ · বাকি / জমা</span></button>
@@ -430,7 +449,7 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
 
   <main class="main">
     <div class="topbar">
-      <h1 id="partTitle">১ · বাকি / জমা</h1>
+      <h1 id="partTitle">১ · Dashboard</h1>
       <div class="datebox">
         <button class="btn small" id="prevDayBtn" title="আগের দিন">◀</button>
         <input type="date" id="dateInput">
@@ -438,6 +457,9 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
         <button class="btn small" id="todayBtn">আজ</button>
       </div>
     </div>
+
+    <!-- 0 DASHBOARD -->
+    <section class="part hidden" id="part-dashboard"><div id="dashboardBody"></div></section>
 
     <!-- 1 CASH -->
     <section class="part hidden" id="part-cash">
@@ -662,6 +684,7 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
 <div id="khataPrint" aria-hidden="true"></div>
 
 <nav class="bottomnav">
+  <button data-part="dashboard"><span class="ic">📊</span>Dashboard</button>
   <button data-part="cash"><span class="ic">💶</span>ক্যাশ</button>
   <button data-part="company"><span class="ic">🏢</span>কোম্পানি</button>
   <button data-part="baki"><span class="ic">📒</span>বাকি/জমা</button>
@@ -688,12 +711,12 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
 /* Shop Daily Hisab — data stays in this browser (localStorage). No server, no tracking. */
 var LS_KEY = "shopDailyHisab.v1";
 var DEFAULT_COMPANIES = ["Western Union","Ria","MoneyGram","National Exchange","iTransfer","Monty","Mondial Money","Money Pagamenti"];
-var PART_TITLES = {cash:"১ · ক্যাশ হিসাব", company:"২ · কোম্পানি ক্রেডিট", baki:"৩ · বাকি / জমা", bkash:"৪ · বিকাশ / নগদ", general:"৫ · General", report:"৬ · দিন / মাসের রিপোর্ট", settings:"৭ · Settings"};
+var PART_TITLES = {dashboard:"১ · Dashboard", cash:"২ · ক্যাশ হিসাব", company:"৩ · কোম্পানি ক্রেডিট", baki:"৪ · বাকি / জমা", bkash:"৫ · বিকাশ / নগদ", general:"৬ · General", report:"৭ · দিন / মাসের রিপোর্ট", settings:"৮ · Settings"};
 /* Cash + Company tabs OFF for now (Shawon, 27 Dec 2026): hidden from
    sidebar + phone bottom nav only — code and all cash/company data stay
    inside untouched. To bring the two tabs back, set this ONE flag true. */
 var SHOW_CASH_COMPANY_TABS = false;
-var PART_TITLES_NO_CASH_COMPANY = {baki:"১ · বাকি / জমা", bkash:"২ · বিকাশ / নগদ", general:"৩ · General", report:"৪ · দিন / মাসের রিপোর্ট", settings:"৫ · Settings"};
+var PART_TITLES_NO_CASH_COMPANY = {dashboard:"১ · Dashboard", baki:"২ · বাকি / জমা", bkash:"৩ · বিকাশ / নগদ", general:"৪ · General", report:"৫ · দিন / মাসের রিপোর্ট", settings:"৬ · Settings"};
 function partTitle(p){ return (!SHOW_CASH_COMPANY_TABS && PART_TITLES_NO_CASH_COMPANY[p]) || PART_TITLES[p] || p; }
 function applyTabVisibility(){
   document.querySelectorAll("[data-part]").forEach(function(b){
@@ -1960,7 +1983,7 @@ function loadState(){
 }
 var state = loadState();
 var currentDate = todayStr();
-var currentPart = SHOW_CASH_COMPANY_TABS ? "cash" : "baki";
+var currentPart = "dashboard";
 function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){ toast("সেভ হয়নি! Backup ডাউনলোড করে রাখুন"); }
   if(window.IBA5Sync) window.IBA5Sync.onLocalSave(); }
 
@@ -3800,11 +3823,119 @@ function renderReport(){
   renderActivity();
   function line(a,b){ return '<div class="rowline"><span>'+a+'</span><span class="num">'+b+"</span></div>"; }
 }
+
+/* ---------- Dashboard (2027-01-02): charts/figures only ----------
+   DIN = one day, MASH = one month; toggle switches every chart.
+   Bkash/Nagad/Flexi DUE source: terminal history records with
+   paymentType "Due" (status not Cancelled), due amount = totalCollect
+   — same rule as the terminal's own Unpaid Dues Ledger. */
+var dashMode="day", dashDate=null, dashMonth=null;
+function dashPeriod(){ return dashMode==="month" ? (dashMonth||todayStr().slice(0,7)) : (dashDate||currentDate||todayStr()); }
+function dashData(period){
+  generalRecalcList(generalEntries());
+  var gen={pos:0,cash:0,cost:0,total:0,daily:0,count:0};
+  var sorted=generalEntries().slice().sort(generalSortCmp);
+  sorted.forEach(function(e){ if(!dateMatch(e.date,period)) return;
+    gen.pos+=n(e.pos); gen.cash+=n(e.cash); gen.cost+=n(e.cost); gen.count++; gen.daily=n(e.dailyCash); });
+  gen.pos=r2(gen.pos); gen.cash=r2(gen.cash); gen.cost=r2(gen.cost); gen.total=r2(gen.pos+gen.cash); gen.daily=r2(gen.daily);
+  var month=period.length===7?period:period.slice(0,7);
+  var line=sorted.filter(function(e){return generalMonthOf(e.date)===month;})
+    .map(function(e){return {date:e.date,daily:n(e.dailyCash)};});
+  function people(kind){ return (state.khata||[]).filter(function(k){
+    return k.kind===kind && !k.archived && khataBalance(k)>0.005; }).length; }
+  var act=activityTotals(period);
+  var bk=bkashDayTotals(period);
+  var due={bkash:0,nagad:0,flexi:0,other:0}, dueCount={bkash:0,nagad:0,flexi:0,other:0};
+  bkashHistory().forEach(function(t){
+    var d=t.dateKey||String(t.dateTime||"").slice(0,10);
+    if(!dateMatch(d,period)) return;
+    if(String(t.paymentType||"")!=="Due" || String(t.status||"")==="Cancelled") return;
+    var key=bkProviderKey(t.provider);
+    due[key]=r2(due[key]+bkNum(t.totalCollect)); dueCount[key]++;
+  });
+  return {period:period,month:month,gen:gen,line:line,
+    bakiOut:khataOutstanding("baki"),bakiPeople:people("baki"),
+    jomaOut:khataOutstanding("joma"),jomaPeople:people("joma"),
+    act:act,bk:bk.tot,due:due,dueCount:dueCount,
+    dueTotal:r2(due.bkash+due.nagad+due.flexi+due.other)};
+}
+function renderDashboard(){
+  var wrap=document.getElementById("dashboardBody"); if(!wrap) return;
+  if(currentPart!=="dashboard"){ return; }
+  var d=dashData(dashPeriod()), g=d.gen, act=d.act;
+  var C=276.46, posFrac=g.total>0?g.pos/g.total:0;
+  var donut='<svg width="132" height="132" viewBox="0 0 110 110" role="img">'+
+    '<circle cx="55" cy="55" r="44" fill="none" stroke="#e5e7eb" stroke-width="16"/>'+
+    (g.total>0?'<circle cx="55" cy="55" r="44" fill="none" stroke="#16a34a" stroke-width="16" stroke-dasharray="'+(C*(1-posFrac)).toFixed(1)+' '+C+'" transform="rotate(-90 55 55)"/>'+
+    '<circle cx="55" cy="55" r="44" fill="none" stroke="#2563eb" stroke-width="16" stroke-dasharray="'+(C*posFrac).toFixed(1)+' '+C+'" transform="rotate(-90 55 55)"/>':"")+
+    '<text x="55" y="52" text-anchor="middle" font-size="15" font-weight="800">'+esc(fmt(g.total))+'</text>'+
+    '<text x="55" y="68" text-anchor="middle" font-size="9" fill="#888">POS · CASH</text></svg>';
+  function bar(pct,color){ return '<div class="dash-bar"><div style="width:'+Math.max(0,Math.min(100,pct))+'%;background:'+color+'"></div></div>'; }
+  var bakiBar=d.bakiOut>0?Math.min(100,(act.bakiAdded+act.bakiRepaid)/Math.max(1,d.bakiOut)*100):0;
+  var jomaBar=d.jomaOut>0?Math.min(100,(act.jomaAdded+act.jomaOut)/Math.max(1,d.jomaOut)*100):0;
+  var prov=[["bkash","BKASH","#db2777","#f9a8d4"],["nagad","NAGAD","#ea580c","#fdba74"],["flexi","FLEXI","#7c3aed","#c4b5fd"]];
+  var maxCount=Math.max(1,prov.reduce(function(m,p){return Math.max(m,d.bk.byProvider[p[0]].count);},0));
+  var maxDue=Math.max(1,prov.reduce(function(m,p){return Math.max(m,d.due[p[0]]);},0));
+  var bars=prov.map(function(p,i){
+    var bp=d.bk.byProvider[p[0]], x=20+i*108;
+    var h1=Math.round(bp.count/maxCount*66), h2=Math.round(d.due[p[0]]/maxDue*66);
+    return '<rect x="'+x+'" y="'+(94-h1)+'" width="34" height="'+h1+'" rx="6" fill="'+p[2]+'"/>'+
+      '<rect x="'+(x+42)+'" y="'+(94-h2)+'" width="34" height="'+h2+'" rx="6" fill="'+p[3]+'"/>'+
+      '<text x="'+(x+17)+'" y="'+(86-h1)+'" text-anchor="middle" font-size="13" font-weight="800">'+bp.count+'</text>'+
+      '<text x="'+(x+59)+'" y="'+(86-h2)+'" text-anchor="middle" font-size="11" font-weight="800" fill="#dc2626">'+esc(fmt(d.due[p[0]]))+'</text>'+
+      '<text x="'+(x+38)+'" y="112" text-anchor="middle" font-size="10" font-weight="700">'+p[1]+'</text>';
+  }).join("");
+  var lineSvg;
+  if(d.line.length){
+    var vals=d.line.map(function(x){return x.daily;});
+    var mn=Math.min.apply(null,vals.concat([0])), mx=Math.max.apply(null,vals.concat([1]));
+    var pts=d.line.map(function(x,i){
+      var px=d.line.length===1?160:(i/(d.line.length-1)*320);
+      var py=70-((x.daily-mn)/Math.max(1,mx-mn)*58);
+      return px.toFixed(1)+","+py.toFixed(1); }).join(" ");
+    lineSvg='<svg width="100%" height="82" viewBox="0 0 320 82" preserveAspectRatio="none">'+
+      '<polygon points="'+pts+' 320,82 0,82" fill="#16a34a" opacity="0.15"/>'+
+      '<polyline points="'+pts+'" fill="none" stroke="#16a34a" stroke-width="3"/></svg>';
+  } else lineSvg='<svg width="100%" height="82" viewBox="0 0 320 82"><line x1="0" y1="70" x2="320" y2="70" stroke="#d1d5db" stroke-width="3"/></svg>';
+  wrap.innerHTML=
+    '<div class="dash-toggle no-print">'+
+      '<button type="button" class="btn'+(dashMode==="day"?" on":"")+'" id="dashDayBtn">📅 DIN</button>'+
+      '<button type="button" class="btn'+(dashMode==="month"?" on":"")+'" id="dashMonthBtn">🗓️ MASH</button>'+
+      (dashMode==="day"
+        ? '<input type="date" id="dashDateInput" value="'+esc(dashPeriod())+'">'
+        : '<input type="month" id="dashMonthInput" value="'+esc(dashPeriod())+'">')+
+    '</div>'+
+    '<div class="dash-grid">'+
+      '<div class="dash-card" data-goto="general" style="text-align:center">'+donut+
+        '<div class="dash-sub"><span style="color:#2563eb">●</span> POS '+esc(fmt(g.pos))+' &nbsp;<span style="color:#16a34a">●</span> CASH '+esc(fmt(g.cash))+'</div>'+
+        '<div class="dash-row"><span>💸 '+esc(fmt(g.cost))+'</span><span>💶 '+esc(fmt(g.daily))+'</span></div></div>'+
+      '<div class="dash-card" data-goto="baki">'+
+        '<div class="dash-lab" style="color:#ea580c">🟠 BAKI</div><div class="dash-big">'+esc(fmt(d.bakiOut))+'</div>'+bar(bakiBar,"#ea580c")+
+        '<div class="dash-sub">👥 '+d.bakiPeople+' · ▲ '+esc(fmt(act.bakiAdded))+' · ▼ '+esc(fmt(act.bakiRepaid))+'</div>'+
+        '<div class="dash-lab" style="color:#2563eb;margin-top:14px">🔵 JOMA</div><div class="dash-big">'+esc(fmt(d.jomaOut))+'</div>'+bar(jomaBar,"#2563eb")+
+        '<div class="dash-sub">👥 '+d.jomaPeople+' · ▲ '+esc(fmt(act.jomaAdded))+' · ▼ '+esc(fmt(act.jomaOut))+'</div></div>'+
+      '<div class="dash-card dash-wide" data-goto="bkash">'+
+        '<svg width="100%" height="118" viewBox="0 0 330 118">'+bars+'</svg>'+
+        '<div class="dash-row"><span>📱 '+d.bk.count+' · '+esc(bkBdt(d.bk.bdt))+'</span><span>💰 '+esc(fmt(d.bk.charge))+'</span>'+
+        '<span class="dash-due">DUE '+esc(fmt(d.dueTotal))+'</span></div></div>'+
+      '<div class="dash-card dash-wide" data-goto="general">'+lineSvg+
+        '<div class="dash-row"><span>📈 '+esc(d.month)+'</span><span>💶 '+esc(fmt(g.daily))+'</span><span>🧾 '+g.count+'</span></div></div>'+
+    '</div>';
+  document.getElementById("dashDayBtn").addEventListener("click",function(){ dashMode="day"; renderDashboard(); });
+  document.getElementById("dashMonthBtn").addEventListener("click",function(){ dashMode="month"; renderDashboard(); });
+  var di=document.getElementById("dashDateInput");
+  if(di) di.addEventListener("change",function(e){ if(e.target.value){ dashDate=e.target.value; renderDashboard(); } });
+  var mi=document.getElementById("dashMonthInput");
+  if(mi) mi.addEventListener("change",function(e){ if(e.target.value){ dashMonth=e.target.value; renderDashboard(); } });
+  wrap.querySelectorAll("[data-goto]").forEach(function(c){
+    c.addEventListener("click",function(){ currentPart=c.getAttribute("data-goto"); renderAll(); try{window.scrollTo(0,0);}catch(e){} });
+  });
+}
 function renderAll(){
   if(!SHOW_CASH_COMPANY_TABS && (currentPart==="cash"||currentPart==="company")) currentPart="baki";
   applyTabVisibility();
   document.getElementById("partTitle").textContent=partTitle(currentPart);
-  ["cash","company","baki","bkash","general","report","settings"].forEach(function(p){
+  ["dashboard","cash","company","baki","bkash","general","report","settings"].forEach(function(p){
     document.getElementById("part-"+p).classList.toggle("hidden",p!==currentPart);
   });
   document.querySelectorAll("[data-part]").forEach(function(b){
@@ -3814,7 +3945,7 @@ function renderAll(){
   document.documentElement.classList.toggle("bkash-noscroll",currentPart==="bkash");
   document.body.classList.toggle("bkash-noscroll",currentPart==="bkash");
   if(currentPart==="bkash") ensureBkashFrame();
-  renderLockBar(); renderTiles(); renderCash(); renderCompanies(); renderBaki(); renderGeneral(); renderReport(); renderWeeklyBackupStatus();
+  renderDashboard(); renderLockBar(); renderTiles(); renderCash(); renderCompanies(); renderBaki(); renderGeneral(); renderReport(); renderWeeklyBackupStatus();
   document.getElementById("lockNowBtn").classList.toggle("hidden",!state.pinHash);
   var rpw=document.getElementById("resetPinWrap"); if(rpw) rpw.classList.toggle("hidden",!state.pinHash);
   var krpw=document.getElementById("khataResetPinWrap"); if(krpw) krpw.classList.toggle("hidden",!state.pinHash);
