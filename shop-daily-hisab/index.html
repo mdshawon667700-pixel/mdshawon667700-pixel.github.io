@@ -289,6 +289,11 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
 .gen-row .gen-daily{font-weight:800;color:var(--green)}
 .gen-row .gen-reason-cell{text-align:left;overflow-wrap:anywhere;color:var(--muted)}
 .gen-row .gen-actions{display:flex;gap:6px;justify-content:flex-end}
+.gen-toolbar{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:14px 0 4px}
+.gen-toolbar input[type=month]{min-height:42px;font-weight:700}
+.gen-toolbar .btn{min-height:42px}
+.gen-closed-badge{display:inline-block;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;border-radius:999px;padding:6px 12px;font-weight:800}
+.gen-open-badge{display:inline-block;background:var(--soft);color:var(--green);border:1px solid #bcd8c6;border-radius:999px;padding:6px 12px;font-weight:800}
 .gen-datehead{font-weight:800;color:var(--green);background:var(--soft);border-radius:8px;padding:6px 10px;margin:14px 0 2px}
 /* General summary boxes (2026-12-27): totals on top, grand (POS+Cash)-Cost highlighted, bigger but not too big */
 .gen-summary{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px}
@@ -495,7 +500,16 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
             <input type="text" class="gen-auto" id="genDaily" readonly tabindex="-1" value="€0.00"></div>
           <button type="button" class="btn primary" id="genSaveBtn">💾 Save করুন</button>
         </div>
-        <p class="muted small" style="margin-top:10px">TOTAL = CASH + POS · DAILY CASH = CASH − COST + আগের entry-র DAILY CASH</p>
+        <p class="muted small" style="margin-top:10px">TOTAL = CASH + POS · DAILY CASH = CASH − COST + একই মাসের আগের entry-র DAILY CASH · নতুন মাস zero থেকে শুরু</p>
+        <div class="gen-toolbar no-print">
+          <div><label>মাস filter</label>
+            <input type="month" id="genMonthFilter"></div>
+          <button type="button" class="btn" id="genThisMonthBtn">এই মাস</button>
+          <button type="button" class="btn" id="genAllMonthsBtn">সব মাস</button>
+          <span id="genMonthBadge"></span>
+          <button type="button" class="btn" id="genCloseMonthBtn">🔒 মাস Close করুন</button>
+          <button type="button" class="btn" id="genPdfBtn">🖨️ মাসের PDF / Print</button>
+        </div>
       </div>
       <div id="generalList"></div>
       <div id="generalModalWrap"></div>
@@ -1803,7 +1817,7 @@ function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){retu
 function freshState(){
   return { v:4, simpleCompany:true,
     companies: DEFAULT_COMPANIES.map(function(name){ return {id:uid(), name:name, limit:0, openingBalance:0, openingFrom:null, commissionMode:"separate", cardMode:"company", limitHistory:[]}; }),
-    days:{}, general:[], cashSetup:null, backupMeta:{lastBackup:null,snoozeUntil:null,firstSeen:todayStr()}, baki:[], khata:[], bakiCategories:["Cash Money Transfer","বিকাশ / নগদ","Others"], events:[], audit:[], pinHash:null };
+    days:{}, general:[], generalClosedMonths:[], cashSetup:null, backupMeta:{lastBackup:null,snoozeUntil:null,firstSeen:todayStr()}, baki:[], khata:[], bakiCategories:["Cash Money Transfer","বিকাশ / নগদ","Others"], events:[], audit:[], pinHash:null };
 }
 function migrate(st){
   if(!st.backupMeta || typeof st.backupMeta!=="object") st.backupMeta={lastBackup:null,snoozeUntil:null,firstSeen:todayStr()};
@@ -1814,6 +1828,10 @@ function migrate(st){
   /* General tab entries (2026-12-27). Old backup/sync without them imports
      fine. Old Mobile day data is left untouched in state.days. */
   if(!Array.isArray(st.general)) st.general=[];
+  /* General closed months (2027-01-02): list of "YYYY-MM" in main state, so
+     sync/backup/reset cover it; old backup without it imports fine. */
+  if(!Array.isArray(st.generalClosedMonths)) st.generalClosedMonths=[];
+  st.generalClosedMonths=st.generalClosedMonths.filter(function(m,i,a){ return /^\d{4}-\d{2}$/.test(m||"") && a.indexOf(m)===i; });
   st.general=st.general.filter(function(e){ return e && typeof e==="object" && /^\d{4}-\d{2}-\d{2}$/.test(e.date||""); })
     .map(function(e){ return {id:e.id||uid(),date:e.date,time:/^([01]\d|2[0-3]):[0-5]\d$/.test(e.time||"")?e.time:"",
       createdAt:n(e.createdAt)||0,pos:r2(n(e.pos)),cash:r2(n(e.cash)),cost:r2(n(e.cost)),
@@ -2067,6 +2085,10 @@ function mobileCashNet(date){ var m=mobileOf(date); return r2(m.cashAmount-m.pai
    total/dailyCash are derived: the whole carry chain recalculates in
    chronological order after every save/edit/delete. */
 function generalEntries(){ if(!Array.isArray(state.general)) state.general=[]; return state.general; }
+function generalMonthOf(date){ return String(date||"").slice(0,7); }
+function generalClosedMonths(){ if(!Array.isArray(state.generalClosedMonths)) state.generalClosedMonths=[]; return state.generalClosedMonths; }
+function isGeneralMonthClosed(monthOrDate){ return generalClosedMonths().indexOf(generalMonthOf(monthOrDate))>=0; }
+function generalClosedToast(month){ toast(generalMonthOf(month)+" মাস Close করা আছে 🔒 — এই মাসে entry যোগ/সম্পাদনা/মোছা যাবে না। দরকার হলে আগে মাস Reopen করুন।"); }
 function generalSortCmp(a,b){
   if(a.date!==b.date) return a.date<b.date?-1:1;
   var ta=a.time||"", tb=b.time||"";
@@ -2075,8 +2097,12 @@ function generalSortCmp(a,b){
   return String(a.id)<String(b.id)?-1:1;
 }
 function generalRecalcList(list){
-  var carry=0;
+  /* Carry chain is per calendar month only (2027-01-02): the first entry of
+     a month starts from zero, previous month never carries into it. */
+  var carry=0, carryMonth=null;
   (list||[]).slice().sort(generalSortCmp).forEach(function(e){
+    var m=generalMonthOf(e.date);
+    if(m!==carryMonth){ carry=0; carryMonth=m; }
     e.total=r2(n(e.cash)+n(e.pos));
     e.dailyCash=r2(n(e.cash)-n(e.cost)+carry);
     carry=e.dailyCash;
@@ -2087,9 +2113,10 @@ function generalCarry(){ return generalRecalcList(generalEntries()); }
 function generalCarryBefore(id){
   generalRecalcList(generalEntries());
   var sorted=generalEntries().slice().sort(generalSortCmp), carry=0;
+  var target=sorted.filter(function(x){return x.id===id;})[0];
   for(var i=0;i<sorted.length;i++){
     if(sorted[i].id===id) return carry;
-    carry=n(sorted[i].dailyCash);
+    carry=(target && generalMonthOf(sorted[i].date)===generalMonthOf(target.date))?n(sorted[i].dailyCash):0;
   }
   return carry;
 }
@@ -2101,6 +2128,7 @@ function generalCarryBeforeEntry(cand,excludeId){
   var carry=0;
   generalEntries().slice().sort(generalSortCmp).forEach(function(e){
     if(e.id===excludeId) return;
+    if(generalMonthOf(e.date)!==generalMonthOf(cand.date)) return; /* new month starts from zero */
     if(generalSortCmp(e,cand)<0) carry=n(e.dailyCash);
   });
   return carry;
@@ -3164,6 +3192,54 @@ function monthOf(date){ return date.slice(0,7); }
 
 /* ---------- General tab rendering ---------- */
 var genEditId=null;
+var genFilterMonth=null; /* null = not set yet (defaults to current month); "" = all months */
+function generalFilterMonth(){
+  if(genFilterMonth===null) genFilterMonth=monthOf(todayStr());
+  return genFilterMonth;
+}
+function generalFilteredEntries(){
+  var m=generalFilterMonth();
+  var sorted=generalEntries().slice().sort(generalSortCmp);
+  return m?sorted.filter(function(e){return generalMonthOf(e.date)===m;}):sorted;
+}
+function renderGeneralToolbar(){
+  var inp=document.getElementById("genMonthFilter"); if(!inp) return;
+  var m=generalFilterMonth();
+  if(document.activeElement!==inp) inp.value=m||"";
+  var eff=m||monthOf(todayStr());
+  var closed=isGeneralMonthClosed(eff);
+  var badge=document.getElementById("genMonthBadge");
+  if(badge) badge.innerHTML=closed
+    ? '<span class="gen-closed-badge">🔒 '+esc(eff)+' মাস Close করা</span>'
+    : '<span class="gen-open-badge">'+esc(eff)+' মাস খোলা আছে</span>';
+  var btn=document.getElementById("genCloseMonthBtn");
+  if(btn) btn.textContent=closed?("🔓 "+eff+" মাস Reopen করুন"):("🔒 "+eff+" মাস Close করুন");
+}
+function generalSheetHtml(){
+  generalRecalcList(generalEntries());
+  var m=generalFilterMonth();
+  var rows=generalFilteredEntries();
+  var tPos=0,tCash=0,tCost=0,tTotal=0,serial=0,lastMonth=null;
+  var body=rows.map(function(e){
+    var em=generalMonthOf(e.date);
+    if(em!==lastMonth){ serial=0; lastMonth=em; }
+    serial++;
+    tPos+=n(e.pos); tCash+=n(e.cash); tCost+=n(e.cost); tTotal+=n(e.total);
+    return '<tr><td>'+serial+'</td><td>'+esc(e.date)+(e.time?' · '+esc(e.time):"")+'</td>'+
+      '<td class="num">'+fmt(n(e.pos))+'</td><td class="num">'+fmt(n(e.cash))+'</td>'+
+      '<td class="num">'+fmt(n(e.total))+'</td><td class="num">'+fmt(n(e.cost))+'</td>'+
+      '<td>'+(e.reason?esc(e.reason):"—")+'</td><td class="num">'+fmt(n(e.dailyCash))+'</td></tr>';
+  }).join("");
+  var tDaily=rows.length?r2(n(rows[rows.length-1].dailyCash)):0;
+  var title=m?("General মাসের হিসাব — "+m+(isGeneralMonthClosed(m)?" 🔒 Close করা":"")):"General হিসাব — সব মাস";
+  return '<h2>🧾 '+esc(title)+'</h2>'+
+    '<div class="print-meta">IBA5 · General · DAILY CASH প্রতি মাসে zero থেকে শুরু</div>'+
+    '<table><thead><tr><th>No.</th><th>তারিখ</th><th class="num">POS</th><th class="num">CASH</th><th class="num">TOTAL</th><th class="num">COST</th><th>Cost reason</th><th class="num">DAILY CASH</th></tr></thead>'+
+    '<tbody>'+(body||'<tr><td colspan="8">এই মাসে কোনো entry নেই</td></tr>')+'</tbody>'+
+    '<tfoot><tr><td colspan="2">মোট</td><td class="num">'+fmt(r2(tPos))+'</td><td class="num">'+fmt(r2(tCash))+'</td>'+
+    '<td class="num">'+fmt(r2(tTotal))+'</td><td class="num">'+fmt(r2(tCost))+'</td>'+
+    '<td>(POS+Cash) − Cost = '+fmt(r2(tPos+tCash-tCost))+'</td><td class="num">'+fmt(tDaily)+'</td></tr></tfoot></table>';
+}
 function genVal(id){ var el=document.getElementById(id); return el?n(el.value):0; }
 function genUpdatePreview(){
   var pos=genVal("genPos"), cash=genVal("genCash"), cost=genVal("genCost");
@@ -3193,19 +3269,23 @@ function renderGeneral(){
   genUpdatePreview();
   var el=document.getElementById("generalList"); if(!el) return;
   generalRecalcList(generalEntries());
-  var sorted=generalEntries().slice().sort(generalSortCmp); /* chronological: 1st entry on top, next below */
+  renderGeneralToolbar();
+  var sorted=generalFilteredEntries(); /* chronological within the filtered month */
   renderGeneralSummary(sorted);
   if(!sorted.length){
-    el.innerHTML='<div class="card"><p class="muted">এখনো কোনো General entry নেই। উপরে POS / CASH / COST বসিয়ে Save করুন।</p></div>';
+    var fm=generalFilterMonth();
+    el.innerHTML='<div class="card"><p class="muted">'+(fm?esc(fm)+' মাসে কোনো General entry নেই।':'এখনো কোনো General entry নেই।')+' উপরে POS / CASH / COST বসিয়ে Save করুন।</p></div>';
     return;
   }
   var html='<div class="card"><div class="gen-head"><div>No.</div><div>তারিখ</div><div>POS</div><div>CASH</div><div>TOTAL</div><div>COST</div><div style="text-align:left">Cost reason</div><div>DAILY CASH</div><div></div></div>';
-  var lastDate=null;
+  var lastDate=null, serial=0, serialMonth=null;
   sorted.forEach(function(e,idx){
-    if(e.date!==lastDate){ html+='<div class="gen-datehead">'+esc(e.date)+'</div>'; lastDate=e.date; }
-    var lk=isLocked(e.date);
+    if(e.date!==lastDate){ html+='<div class="gen-datehead">'+esc(e.date)+(isGeneralMonthClosed(e.date)?' · 🔒 মাস Close করা':"")+'</div>'; lastDate=e.date; }
+    if(generalMonthOf(e.date)!==serialMonth){ serial=0; serialMonth=generalMonthOf(e.date); }
+    serial++;
+    var lk=isLocked(e.date)||isGeneralMonthClosed(e.date);
     html+='<div class="gen-row">'+
-      '<div class="gen-serial">'+(idx+1)+'</div>'+
+      '<div class="gen-serial">'+serial+'</div>'+
       '<div class="gen-when">'+esc(e.date)+(e.time?' · <span class="muted txn-time">'+esc(e.time)+'</span>':"")+'</div>'+
       '<div class="num" data-label="POS">'+fmt(n(e.pos))+'</div>'+
       '<div class="num" data-label="CASH">'+fmt(n(e.cash))+'</div>'+
@@ -3234,6 +3314,7 @@ function closeGeneralEdit(){
 }
 function openGeneralEdit(id){
   var e=generalEntries().filter(function(x){return x.id===id;})[0]; if(!e) return;
+  if(isGeneralMonthClosed(e.date)){ generalClosedToast(e.date); return; }
   if(isLocked(e.date)){ toast(e.date+" দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
   genEditId=id;
   document.getElementById("generalModalWrap").innerHTML=
@@ -3421,8 +3502,39 @@ document.getElementById("genDate").addEventListener("change",genUpdatePreview);
     genUpdatePreview();
   });
 });
+document.getElementById("genMonthFilter").addEventListener("change",function(e){
+  genFilterMonth=/^\d{4}-\d{2}$/.test(e.target.value||"")?e.target.value:"";
+  renderGeneral();
+});
+document.getElementById("genThisMonthBtn").addEventListener("click",function(){
+  genFilterMonth=monthOf(todayStr()); renderGeneral();
+});
+document.getElementById("genAllMonthsBtn").addEventListener("click",function(){
+  genFilterMonth=""; renderGeneral();
+});
+document.getElementById("genCloseMonthBtn").addEventListener("click",function(){
+  var m=generalFilterMonth()||monthOf(todayStr());
+  if(isGeneralMonthClosed(m)){
+    if(!confirm(m+" মাস Reopen করবেন?\nReopen করলে এই মাসে আবার entry যোগ/সম্পাদনা/মোছা যাবে।")) return;
+    state.generalClosedMonths=generalClosedMonths().filter(function(x){return x!==m;});
+    audit("general-month-reopen",m); save(); renderAll();
+    toast("🔓 "+m+" মাস Reopen হলো");
+  }else{
+    if(!confirm(m+" মাস Close করবেন?\nClose করলে এই মাসের entry যোগ/সম্পাদনা/মোছা বন্ধ থাকবে (lock)।\nপরের মাস DAILY CASH zero থেকে শুরু হবে।\nভুল হলে পরে Reopen করা যাবে।")) return;
+    generalClosedMonths().push(m);
+    audit("general-month-close",m); save(); renderAll();
+    toast("🔒 "+m+" মাস Close হলো");
+  }
+});
+document.getElementById("genPdfBtn").addEventListener("click",function(){
+  document.getElementById("khataPrint").innerHTML=generalSheetHtml();
+  document.body.classList.remove("printing-report");
+  document.body.classList.add("printing-khata");
+  window.print();
+});
 document.getElementById("genSaveBtn").addEventListener("click",function(){
   var date=genDateVal("genDate",todayStr());
+  if(isGeneralMonthClosed(date)){ generalClosedToast(date); return; }
   if(isLocked(date)){ toast(date+" দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
   var pos=r2(genVal("genPos")), cash=r2(genVal("genCash")), cost=r2(genVal("genCost"));
   var reason=(document.getElementById("genReason").value||"").trim();
@@ -3435,6 +3547,7 @@ document.getElementById("genSaveBtn").addEventListener("click",function(){
   save();
   ["genPos","genCash","genCost","genReason"].forEach(function(id){ document.getElementById(id).value=""; });
   document.getElementById("genDate").value=todayStr();
+  genFilterMonth=generalMonthOf(date);
   renderAll();
   toast("✓ General entry Save হয়েছে");
   document.getElementById("genPos").focus();
@@ -3445,6 +3558,7 @@ document.getElementById("generalList").addEventListener("click",function(ev){
   if(!del) return;
   var id=del.getAttribute("data-gendel");
   var e=generalEntries().filter(function(x){return x.id===id;})[0]; if(!e) return;
+  if(isGeneralMonthClosed(e.date)){ generalClosedToast(e.date); return; }
   if(isLocked(e.date)){ toast(e.date+" দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
   generalRecalcList(generalEntries());
   if(!confirm("General entry মুছে ফেলবেন?\n"+e.date+(e.time?" · "+e.time:"")+
@@ -3462,14 +3576,17 @@ document.getElementById("generalModalWrap").addEventListener("click",function(ev
   if(ev.target.id==="generalModalBackdrop"||ev.target.id==="genEditCancelBtn"){ closeGeneralEdit(); return; }
   if(ev.target.id!=="genEditSaveBtn") return;
   var e=generalEntries().filter(function(x){return x.id===genEditId;})[0]; if(!e){ closeGeneralEdit(); return; }
+  if(isGeneralMonthClosed(e.date)){ generalClosedToast(e.date); return; }
   if(isLocked(e.date)){ toast(e.date+" দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
   var newDate=genDateVal("genEditDate",e.date);
+  if(isGeneralMonthClosed(newDate)){ generalClosedToast(newDate); return; }
   if(isLocked(newDate)){ toast(newDate+" দিন বন্ধ আছে, আগে কারণ লিখে খুলুন"); return; }
   e.date=newDate;
   e.pos=r2(genVal("genEditPos")); e.cash=r2(genVal("genEditCash")); e.cost=r2(genVal("genEditCost"));
   e.reason=(document.getElementById("genEditReason").value||"").trim();
   generalRecalcList(generalEntries()); /* this + all later entries recalculate */
   audit("general-edit",e.date+" pos="+e.pos+" cash="+e.cash+" total="+e.total+" cost="+e.cost+" dailyCash="+e.dailyCash);
+  genFilterMonth=generalMonthOf(e.date);
   save(); closeGeneralEdit(); renderAll(); toast("✓ General entry বদলানো হলো");
 });
 document.getElementById("companyList").addEventListener("input",function(e){
@@ -3915,7 +4032,7 @@ window.SDH={getState:function(){return state;},
   freshState:freshState, hashPin:hashPin, downloadBackup:downloadBackup,
   companyPos:companyPos,openingPos:openingPos,companyDayNetCash:companyDayNetCash,bakiDayNet:bakiDayNet,sendGross:sendGross,cardGross:cardGross,migrate:migrate,
   cashExpected:cashExpected,bakiBalances:bakiBalances,khataBalance:khataBalance,khataDayNet:khataDayNet,khataOutstanding:khataOutstanding,bakiOutstandingSplit:bakiOutstandingSplit,isBkashNagadCategory:isBkashNagadCategory,bakiTotals:bakiTotals,khataSerialList:khataSerialList,personCard:personCard,personRowMeta:personRowMeta,khataSheetHtml:khataSheetHtml,refreshArchived:refreshArchived,khataLiveTxns:khataLiveTxns,khataDeletedList:khataDeletedList,khataTotals:khataTotals,
-  setDate:function(d){currentDate=d;renderAll();},renderAll:renderAll,generalEntries:generalEntries,generalRecalcList:generalRecalcList,renderGeneral:renderGeneral,
+  setDate:function(d){currentDate=d;renderAll();},renderAll:renderAll,generalEntries:generalEntries,generalRecalcList:generalRecalcList,renderGeneral:renderGeneral,isGeneralMonthClosed:isGeneralMonthClosed,generalSheetHtml:generalSheetHtml,generalFilteredEntries:generalFilteredEntries,setGeneralFilter:function(m){genFilterMonth=m;renderGeneral();},
   setPart:function(p){currentPart=p;renderAll();},toast:toast,bkashSnapshot:bkashSnapshot,bkashApplyData:bkashApplyData,bkashClearData:bkashClearData,bkashHasData:bkashHasData,BKASH_KEYS:BKASH_KEYS,ensureBkashFrame:ensureBkashFrame,fitBkashFrame:fitBkashFrame,bkashZoom:function(){return BKASH_ZOOM;},bkashZoomForWidth:bkashZoomForWidth,weeklyBackupDue:weeklyBackupDue,weeklyNextDue:weeklyNextDue,backupKhataSheetHtml:backupKhataSheetHtml,backupSummarySheetHtml:backupSummarySheetHtml,openBackupCenter:openBackupCenter,markBackupItemDone:markBackupItemDone};
 </script>
 
