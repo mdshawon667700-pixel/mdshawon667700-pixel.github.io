@@ -619,6 +619,19 @@ input.field-error{border-color:#d33!important;box-shadow:0 0 0 2px rgba(221,51,5
         <p class="muted small" style="margin-top:10px">PIN দিলে অ্যাপ খুলতে PIN লাগবে (শেয়ার করা PC-র জন্য ভালো)। Backup file নিজের কাছে রাখলে যেকোনো সময় হিসাব ফেরত আনা যাবে।</p>
       </div>
       <div class="card" style="border-color:#f3c2bd">
+        <h2 style="color:var(--red)">🗑️ শুধু দেনা/পাওনা Reset</h2>
+        <p class="muted small" style="margin-bottom:10px">শুধু বাকি/জমা খাতা মুছবে — চলতি, Archive আর Deleted সবসহ। General, বিকাশ/নগদ, Report আর বাকি সব হিসাব আগের মতোই থাকবে। এটা ফেরত আনা যাবে না, তাই আগে Backup ডাউনলোড করে নিন।</p>
+        <div class="grid c2">
+          <div><label>👤 অপারেটরের নাম (Operator name) *</label><input type="text" id="khataResetOperator" placeholder="কে reset করছেন — নিজের নাম লিখুন" autocomplete="off" value=""></div>
+          <div><label>নিশ্চিত করতে RESET লিখুন</label><input type="text" id="khataResetConfirmInput" placeholder="RESET" autocomplete="off"></div>
+          <div id="khataResetPinWrap" class="hidden"><label>PIN লিখুন</label><input type="password" id="khataResetPinInput" inputmode="numeric" autocomplete="off" placeholder="••••"></div>
+        </div>
+        <div class="toolbar" style="margin-top:12px">
+          <button class="btn" id="khataResetBackupBtn">⬇️ আগে Backup ডাউনলোড</button>
+          <button class="btn danger" id="khataResetBtn" disabled>🗑️ শুধু দেনা/পাওনা Reset করুন</button>
+        </div>
+      </div>
+      <div class="card" style="border-color:#f3c2bd">
         <h2 style="color:var(--red)">⚠️ Reset — সব হিসাব মুছে ফেলা</h2>
         <p class="muted small" style="margin-bottom:10px">Dummy test শেষে আসল হিসাব শুরুর আগে ব্যবহার করুন। Reset করলে এই PC-র সব IBA5 হিসাব মুছে যাবে, login থাকলে Google Drive-এর sync file-ও মুছে যাবে। এটা ফেরত আনা যাবে না, তাই আগে Backup ডাউনলোড করে নিন।</p>
         <div class="grid c2">
@@ -3758,6 +3771,7 @@ function renderAll(){
   renderLockBar(); renderTiles(); renderCash(); renderCompanies(); renderBaki(); renderGeneral(); renderReport(); renderWeeklyBackupStatus();
   document.getElementById("lockNowBtn").classList.toggle("hidden",!state.pinHash);
   var rpw=document.getElementById("resetPinWrap"); if(rpw) rpw.classList.toggle("hidden",!state.pinHash);
+  var krpw=document.getElementById("khataResetPinWrap"); if(krpw) krpw.classList.toggle("hidden",!state.pinHash);
   if(window.IBA5Sync) window.IBA5Sync.renderStatus();
 }
 /* keep focus while typing: re-render numbers but not the field being edited */
@@ -4299,6 +4313,44 @@ function downloadBackup(){
   toast("Backup ডাউনলোড হলো");
 }
 document.getElementById("exportBtn").addEventListener("click",downloadBackup);
+/* Khata-only reset (Shawon, 2 Jan 2027): erases ALL বাকি/জমা — current,
+   archive and deleted (all live in state.khata) plus legacy flat baki and
+   custom categories. General, bkash terminal, Report, companies/cash and
+   settings stay untouched. save() triggers sync so the other PC gets the
+   cleared khata too. */
+function resetKhataOnly(operator){
+  state.khata=[]; state.baki=[];
+  state.bakiCategories=["Cash Money Transfer","বিকাশ / নগদ","Others"];
+  khataExpanded={}; khataForm=null; khataView="current";
+  khataState={joma:{query:"",from:"",to:"",category:""},baki:{query:"",from:"",to:"",category:""}};
+  var qs=document.getElementById("khataSearch"); if(qs) qs.value="";
+  audit("khata-reset","শুধু দেনা/পাওনা reset — 👤 "+operator);
+  save(); renderAll();
+}
+(function(){
+  var op=document.getElementById("khataResetOperator"),
+      cf=document.getElementById("khataResetConfirmInput"),
+      btn=document.getElementById("khataResetBtn");
+  function upd(){ btn.disabled=!(op.value.trim() && cf.value.trim()==="RESET"); }
+  op.addEventListener("input",upd); cf.addEventListener("input",upd);
+  document.getElementById("khataResetBackupBtn").addEventListener("click",downloadBackup);
+  btn.addEventListener("click",async function(){
+    var operator=op.value.trim();
+    if(!operator){ toast("অপারেটরের নাম লিখুন — Operator name is required"); op.focus(); return; }
+    if(cf.value.trim()!=="RESET") return;
+    if(state.pinHash){
+      var pin=document.getElementById("khataResetPinInput").value;
+      var h=await hashPin(pin);
+      if(h!==state.pinHash){ alert("PIN ভুল হয়েছে, Reset হয়নি।"); return; }
+    }
+    if(!confirm("সত্যিই শুধু দেনা/পাওনা (বাকি/জমা) মুছে ফেলবেন?\n\nচলতি, Archive আর Deleted — সব বাকি/জমা মুছে যাবে।\nGeneral, বিকাশ/নগদ, Report আর বাকি সব হিসাব থাকবে।\n\nBackup না নিলে ফেরত আনা যাবে না।")) return;
+    resetKhataOnly(operator);
+    op.value=""; cf.value="";
+    var rp=document.getElementById("khataResetPinInput"); if(rp) rp.value="";
+    btn.disabled=true;
+    alert("দেনা/পাওনা Reset হয়ে গেছে। বাকি সব হিসাব আগের মতোই আছে।");
+  });
+})();
 document.getElementById("weeklyBackupBtn").addEventListener("click",openBackupCenter);
 document.getElementById("weeklyDueBackupBtn").addEventListener("click",openBackupCenter);
 document.getElementById("weeklySnoozeBtn").addEventListener("click",function(){
@@ -4381,7 +4433,7 @@ window.SDH={getState:function(){return state;},
   companyPos:companyPos,openingPos:openingPos,companyDayNetCash:companyDayNetCash,bakiDayNet:bakiDayNet,sendGross:sendGross,cardGross:cardGross,migrate:migrate,
   cashExpected:cashExpected,bakiBalances:bakiBalances,khataBalance:khataBalance,khataDayNet:khataDayNet,khataOutstanding:khataOutstanding,bakiOutstandingSplit:bakiOutstandingSplit,isBkashNagadCategory:isBkashNagadCategory,bakiTotals:bakiTotals,khataSerialList:khataSerialList,personCard:personCard,personRowMeta:personRowMeta,khataSheetHtml:khataSheetHtml,refreshArchived:refreshArchived,khataLiveTxns:khataLiveTxns,khataDeletedList:khataDeletedList,khataTotals:khataTotals,
   setDate:function(d){currentDate=d;renderAll();},renderAll:renderAll,generalEntries:generalEntries,generalRecalcList:generalRecalcList,renderGeneral:renderGeneral,isGeneralMonthClosed:isGeneralMonthClosed,generalSheetHtml:generalSheetHtml,generalFilteredEntries:generalFilteredEntries,setGeneralFilter:function(m){genFilterMonth=m;renderGeneral();},
-  collectActivities:collectActivities,renderActivity:renderActivity,activitySheetHtml:activitySheetHtml,activityTotals:activityTotals,SHOW_REPORT_EXTRAS:SHOW_REPORT_EXTRAS,setActivity:function(open,date){activityOpen=!!open; if(date)activityDate=date; renderReportButtons(); renderActivity();},bkashDayTotals:bkashDayTotals,bkashSummarySheetHtml:bkashSummarySheetHtml,renderBkashSummary:renderBkashSummary,toggleReportPanel:toggleReportPanel,reportPanelState:function(){return {activityOpen:activityOpen,bkashSummaryOpen:bkashSummaryOpen};},setBkashSummary:function(open,date){bkashSummaryOpen=!!open; if(date)bkashSummaryDate=date; renderReportButtons(); renderBkashSummary();},setPart:function(p){currentPart=p;renderAll();},toast:toast,bkashSnapshot:bkashSnapshot,bkashApplyData:bkashApplyData,bkashClearData:bkashClearData,bkashHasData:bkashHasData,BKASH_KEYS:BKASH_KEYS,ensureBkashFrame:ensureBkashFrame,fitBkashFrame:fitBkashFrame,bkashZoom:function(){return BKASH_ZOOM;},bkashZoomForWidth:bkashZoomForWidth,weeklyBackupDue:weeklyBackupDue,weeklyNextDue:weeklyNextDue,backupKhataSheetHtml:backupKhataSheetHtml,backupSummarySheetHtml:backupSummarySheetHtml,openBackupCenter:openBackupCenter,markBackupItemDone:markBackupItemDone};
+  collectActivities:collectActivities,renderActivity:renderActivity,activitySheetHtml:activitySheetHtml,activityTotals:activityTotals,SHOW_REPORT_EXTRAS:SHOW_REPORT_EXTRAS,setActivity:function(open,date){activityOpen=!!open; if(date)activityDate=date; renderReportButtons(); renderActivity();},bkashDayTotals:bkashDayTotals,bkashSummarySheetHtml:bkashSummarySheetHtml,renderBkashSummary:renderBkashSummary,toggleReportPanel:toggleReportPanel,reportPanelState:function(){return {activityOpen:activityOpen,bkashSummaryOpen:bkashSummaryOpen};},setBkashSummary:function(open,date){bkashSummaryOpen=!!open; if(date)bkashSummaryDate=date; renderReportButtons(); renderBkashSummary();},setPart:function(p){currentPart=p;renderAll();},resetKhataOnly:resetKhataOnly,toast:toast,bkashSnapshot:bkashSnapshot,bkashApplyData:bkashApplyData,bkashClearData:bkashClearData,bkashHasData:bkashHasData,BKASH_KEYS:BKASH_KEYS,ensureBkashFrame:ensureBkashFrame,fitBkashFrame:fitBkashFrame,bkashZoom:function(){return BKASH_ZOOM;},bkashZoomForWidth:bkashZoomForWidth,weeklyBackupDue:weeklyBackupDue,weeklyNextDue:weeklyNextDue,backupKhataSheetHtml:backupKhataSheetHtml,backupSummarySheetHtml:backupSummarySheetHtml,openBackupCenter:openBackupCenter,markBackupItemDone:markBackupItemDone};
 </script>
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
