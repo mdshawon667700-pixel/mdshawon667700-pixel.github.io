@@ -3843,15 +3843,39 @@ function renderReport(){
    — same rule as the terminal's own Unpaid Dues Ledger. */
 var dashMode="day", dashDate=null, dashMonth=null;
 function dashPeriod(){ return dashMode==="month" ? (dashMonth||todayStr().slice(0,7)) : (dashDate||currentDate||todayStr()); }
+function dashPrevDate(ds){
+  var a=String(ds||"").split("-"), d=new Date(Date.UTC(+a[0],+a[1]-1,+a[2]));
+  d.setUTCDate(d.getUTCDate()-1);
+  return d.getUTCFullYear()+"-"+String(d.getUTCMonth()+1).padStart(2,"0")+"-"+String(d.getUTCDate()).padStart(2,"0");
+}
 function dashData(period){
   generalRecalcList(generalEntries());
   var gen={pos:0,cash:0,cost:0,total:0,daily:0,count:0};
   var sorted=generalEntries().slice().sort(generalSortCmp);
-  sorted.forEach(function(e){ if(!dateMatch(e.date,period)) return;
+  /* General entry is added at night (Shawon, 2027-01-02), so Dashboard
+     General always shows the previous day: day mode = selected date - 1;
+     current-month mode = month entries up to yesterday (today excluded
+     even if an entry already exists). Past months show the full month.
+     Baki/Joma/Bkash below stay on the selected day/month. */
+  var isMonthPeriod=period.length===7;
+  var genDate=isMonthPeriod?null:dashPrevDate(period);
+  var genThrough=isMonthPeriod&&period>=todayStr().slice(0,7)?dashPrevDate(todayStr()):null;
+  function genMatch(ds){
+    if(!isMonthPeriod) return ds===genDate;
+    if(generalMonthOf(ds)!==period) return false;
+    return !genThrough || ds<=genThrough;
+  }
+  sorted.forEach(function(e){ if(!genMatch(e.date)) return;
     gen.pos+=n(e.pos); gen.cash+=n(e.cash); gen.cost+=n(e.cost); gen.count++; gen.daily=n(e.dailyCash); });
   gen.pos=r2(gen.pos); gen.cash=r2(gen.cash); gen.cost=r2(gen.cost); gen.total=r2(gen.pos+gen.cash); gen.daily=r2(gen.daily);
-  var month=period.length===7?period:period.slice(0,7);
-  var line=sorted.filter(function(e){return generalMonthOf(e.date)===month;})
+  var month=isMonthPeriod?period:genDate.slice(0,7);
+  var line=sorted.filter(function(e){
+      if(generalMonthOf(e.date)!==month) return false;
+      /* Line graph is General too: in day mode it follows the previous
+         day's month up to that day; in current-month mode up to yesterday. */
+      if(!isMonthPeriod) return e.date<=genDate;
+      return !genThrough || e.date<=genThrough;
+    })
     .map(function(e){return {date:e.date,daily:n(e.dailyCash)};});
   function people(kind){ return (state.khata||[]).filter(function(k){
     return k.kind===kind && !k.archived && khataBalance(k)>0.005; }).length; }
@@ -3865,7 +3889,7 @@ function dashData(period){
     var key=bkProviderKey(t.provider);
     due[key]=r2(due[key]+bkNum(t.totalCollect)); dueCount[key]++;
   });
-  return {period:period,month:month,gen:gen,line:line,
+  return {period:period,month:month,gen:gen,genDate:genDate,genThrough:genThrough,line:line,
     bakiOut:khataOutstanding("baki"),bakiPeople:people("baki"),
     jomaOut:khataOutstanding("joma"),jomaPeople:people("joma"),
     act:act,bk:bk.tot,due:due,dueCount:dueCount,
@@ -3909,7 +3933,9 @@ function renderDashboard(){
         ? '<input type="month" id="dashMonthInput" value="'+esc(dashPeriod())+'">'
         : '<input type="date" id="dashDateInput" value="'+esc(dashPeriod())+'">')+
     '</div>'+
-    '<div class="dash-sec">💶 General — '+(isMonth?"মাসের বিক্রি":"আজকের বিক্রি")+' · মোট '+esc(fmt(g.total))+'</div>'+
+    '<div class="dash-sec">💶 General — '+(isMonth
+        ? ("মাসের বিক্রি"+(d.genThrough?" (গতকাল "+esc(d.genThrough)+" পর্যন্ত)":""))
+        : ("গতকালের বিক্রি ("+esc(d.genDate)+")"))+' · মোট '+esc(fmt(g.total))+'</div>'+
     '<div class="dash-grid">'+
       '<div class="dash-card dash-pos" data-goto="general"><div class="dash-lab">💳 POS (কার্ড)</div>'+
         '<div class="dash-big">'+esc(fmt(g.pos))+'</div>'+bar(posPct,"#2563eb")+
@@ -3934,7 +3960,7 @@ function renderDashboard(){
         '<span>চার্জ '+esc(fmt(d.bk.charge))+'</span>'+
         '<span class="dash-due">মোট Due '+esc(fmt(d.dueTotal))+'</span></div></div>'+
       '<div class="dash-card dash-wide" data-goto="general">'+
-        '<div class="dash-lab">📈 মাসের Daily Cash — '+esc(d.month)+'</div>'+lineSvg+
+        '<div class="dash-lab">📈 মাসের Daily Cash — '+esc(d.month)+(isMonth&&d.genThrough?" (গতকাল পর্যন্ত)":(!isMonth?" (গতকাল পর্যন্ত)":""))+'</div>'+lineSvg+
         '<div class="dash-row"><span>💶 Daily Cash '+esc(fmt(g.daily))+'</span><span>🧾 '+g.count+'টা entry</span></div></div>'+
     '</div>';
   document.getElementById("dashDayBtn").addEventListener("click",function(){ dashMode="day"; renderDashboard(); });
